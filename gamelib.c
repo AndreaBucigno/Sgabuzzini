@@ -50,6 +50,8 @@ static int leggi_intero(const char *messaggio, int min, int max);
 static int genera_muri(struct Livello *livello, enum Difficolta difficolta);
 static struct Cella *trova_cella_libera(struct Livello *livello, int escludi_partenza);
 static int genera_mappa(struct Livello **testa, enum Difficolta difficolta);
+static struct Cella *piazza_cella(struct Livello *livello, enum Tipo_cella tipo, int escludi_partenza);
+
 
 
 void imposta_gioco(void) {
@@ -612,9 +614,76 @@ static int genera_mappa(struct Livello **testa, enum Difficolta difficolta){
         corrente = corrente->sotto;
     }
 
-    /* TODO: varco (tutti i livelli tranne l'ultimo), scala (tutti tranne il primo),
-       3 frammenti in livelli diversi, uscita + custode nell'ultimo livello,
-       poi entita' e oggetti sulle celle corridoio (la cella (0,0) del primo livello resta libera) */
+    
+        /* Scelgo 3 livelli diversi che avranno un frammento */
+    int f1 = numero_casuale(0, NUMERO_LIVELLI - 1);
+    int f2;
+    int f3;
 
+    do{
+        f2 = numero_casuale(0, NUMERO_LIVELLI - 1);
+    } while(f2 == f1);
+
+    do{
+        f3 = numero_casuale(0, NUMERO_LIVELLI - 1);
+    } while(f3 == f1 || f3 == f2);
+
+    /* Piazzo le celle speciali, un livello alla volta */
+    corrente = *testa;
+    int indice = 0;
+
+    while(corrente != NULL){
+        int primo = (corrente == *testa);
+        int ultimo = (corrente->sotto == NULL);
+
+        /* varco: tutti i livelli tranne l'ultimo */
+        if(!ultimo && piazza_cella(corrente, varco, primo) == NULL){
+            libera_lista(testa);
+            return 0;
+        }
+
+        /* scala: tutti i livelli tranne il primo */
+        if(!primo && piazza_cella(corrente, scala, primo) == NULL){
+            libera_lista(testa);
+            return 0;
+        }
+
+        /* frammento: solo nei 3 livelli estratti */
+        if((indice == f1 || indice == f2 || indice == f3) &&
+           piazza_cella(corrente, frammento, primo) == NULL){
+            libera_lista(testa);
+            return 0;
+        }
+
+        /* uscita con il custode: solo nell'ultimo livello */
+        if(ultimo){
+            struct Cella *cella_uscita = piazza_cella(corrente, uscita, primo);
+
+            if(cella_uscita == NULL){
+                libera_lista(testa);
+                return 0;
+            }
+
+            cella_uscita->entita = custode;
+        }
+
+        corrente = corrente->sotto;
+        indice++;
+    }
+
+    /* TODO: entita' e oggetti sulle celle corridoio (la cella (0,0) del primo livello resta libera) */
     return 1;
+}
+
+
+/* TRASFORMA UNA CELLA CORRIDOIO LIBERA, SCELTA A CASO, IN UNA CELLA DI TIPO "tipo".
+Restituisce la cella, oppure NULL se non ci sono celle libere */
+static struct Cella *piazza_cella(struct Livello *livello, enum Tipo_cella tipo, int escludi_partenza){
+    struct Cella *cella = trova_cella_libera(livello, escludi_partenza);
+
+    if(cella != NULL){
+        cella->tipo = tipo;
+    }
+
+    return cella;
 }
