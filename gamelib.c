@@ -132,7 +132,9 @@ void imposta_gioco(void) {
             giocatori[i]->frammenti[j] = NULL;
         }
 
-        printf("\nGiocatore %d configurato!\n", i + 1);
+    }
+    
+    printf("\nGiocatore %d configurato!\n", i + 1);
         printf("Nome: %s\n", giocatori[i]->nome);
         printf("Resistenza: %d\n", giocatori[i]->resistenza);
         printf("Fortuna: %d\n", giocatori[i]->fortuna);
@@ -145,7 +147,6 @@ void imposta_gioco(void) {
         }
         difficolta = (enum Difficolta)(difficolta - 1); // Converti in enum Difficolta
         printf("Difficolta selezionata: %d\n", difficolta+1);
-    }
 }
 
 
