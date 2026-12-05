@@ -39,6 +39,7 @@ static const int probabilita_oggetti[4] = {
 
 
 static void libera_giocatori(void);
+static void libera_lista(struct Livello **testa);
 static int numero_casuale(int min, int max);
 static int tira_dado(int facce);
 static int evento(int percentuale);
@@ -51,6 +52,7 @@ static int leggi_intero(const char *messaggio, int min, int max);
 void imposta_gioco(void) {
 
     libera_giocatori();
+    libera_lista(&primo_Livello);
     gioco_impostato = 0;
 
     printf("---------- IMPOSTAZIONI GIOCO ----------\n");
@@ -459,3 +461,4 @@ static int conta_livelli(struct Livello *testa) {
 
     return count;
 }
+
