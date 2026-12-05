@@ -8,6 +8,7 @@
 
 static int numero_giocatori = 0;
 static struct Giocatore *giocatori[4] = {NULL};
+static enum Difficolta difficolta;
 
 static void libera_giocatori(void);
 static int numero_casuale(int min, int max);
@@ -135,6 +136,17 @@ void imposta_gioco(void) {
         printf("Nome: %s\n", giocatori[i]->nome);
         printf("Resistenza: %d\n", giocatori[i]->resistenza);
         printf("Fortuna: %d\n", giocatori[i]->fortuna);
+
+        printf("Inserisci la difficolta (1[Visitatore]-2[Smarrito]-3[Incubo]):");
+        difficolta = leggi_intero("Scelta: ", 1, 3);
+        if(difficolta == -1){
+            printf("Lettura interrotta.\n");
+            libera_giocatori();
+            return;
+        }
+        difficolta = (enum Difficolta)(difficolta - 1); // Converti in enum Difficolta
+        printf("Difficolta selezionata: %d\n", difficolta);
+        
     }
 }
 
