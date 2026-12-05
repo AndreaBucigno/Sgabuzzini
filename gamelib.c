@@ -312,3 +312,29 @@ static void libera_giocatori(void) {
 
     numero_giocatori = 0;
 }
+
+//Creazione funzione crea_livello
+static struct Livello *crea_livello(enum Tipo_livello tipo){
+    struct Livello *nuovo_livello =malloc(sizeof(*nuovo_livello));
+    if(nuovo_livello == NULL){
+        printf("Errore nell'allocazione di memoria per il nuovo livello.\n");
+        return NULL;
+    }
+    nuovo_livello->tipo = tipo;
+    nuovo_livello->sopra = NULL;
+    nuovo_livello->sotto = NULL;
+    
+    for(int i = 0 ; i<RIGHE; i++){
+        for(int j = 0; j<COLONNE; j++){
+            nuovo_livello->griglia[i][j].tipo = corridoio;
+            nuovo_livello->griglia[i][j].entita = nessuna_entita;
+            nuovo_livello->griglia[i][j].oggetto = nessun_oggetto;
+        }
+    }
+    return nuovo_livello;
+}
+
+
+static int inserisci_livello(struct Livello **testa, struct Livello *nuovo_livello, int posizione){
+    
+}
