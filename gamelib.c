@@ -46,7 +46,7 @@ static int evento(int percentuale);
 static int limita(int valore, int min, int max);
 static int leggi_intero(const char *messaggio, int min, int max);
 static int genera_muri(struct Livello *livello, enum Difficolta difficolta);
-
+static struct Cella *trova_cella_libera(struct Livello *livello);
 
 
 
@@ -488,4 +488,57 @@ static int genera_muri(struct Livello *livello, enum Difficolta difficolta){
     }
 
     return 1;
+}
+
+static struct Cella *trova_cella_libera(struct Livello *livello, int primo_livello){
+    if(livello == NULL){
+        return NULL;
+    }
+
+    int celle_libere = 0;
+
+    /* Prima scansione: conto le celle disponibili */
+    for(int i = 0; i < RIGHE; i++){
+        for(int j = 0; j < COLONNE; j++){
+
+            if(primo_livello && i == 0 && j == 0){
+                continue;
+            }
+
+            if(livello->griglia[i][j].tipo == corridoio &&
+               livello->griglia[i][j].entita == nessuna_entita &&
+               livello->griglia[i][j].oggetto == nessun_oggetto){
+                celle_libere++;
+            }
+        }
+    }
+
+    if(celle_libere == 0){
+        return NULL;
+    }
+
+    /* Scelgo casualmente una cella tra quelle disponibili */
+    int scelta = numero_casuale(0, celle_libere - 1);
+
+    for(int i = 0; i < RIGHE; i++){
+        for(int j = 0; j < COLONNE; j++){
+
+            if(primo_livello && i == 0 && j == 0){
+                continue;
+            }
+
+            if(livello->griglia[i][j].tipo == corridoio &&
+               livello->griglia[i][j].entita == nessuna_entita &&
+               livello->griglia[i][j].oggetto == nessun_oggetto){
+
+                if(scelta == 0){
+                    return &livello->griglia[i][j];
+                }
+
+                scelta--;
+            }
+        }
+    }
+
+    return NULL;
 }
