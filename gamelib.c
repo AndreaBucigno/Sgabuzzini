@@ -6,9 +6,13 @@
 #include <ctype.h>
 #include "gamelib.h"
 
+
 static int numero_giocatori = 0;
 static struct Giocatore *giocatori[4] = {NULL};
 static enum Difficolta difficolta;
+static struct Livello *livelloIniziale =NULL;
+static int gioco_impostato = 0; //0 se il gioco non è stato impostato, 1 se il gioco è stato impostato
+
 
 static void libera_giocatori(void);
 static int numero_casuale(int min, int max);
@@ -133,7 +137,7 @@ void imposta_gioco(void) {
         }
 
     }
-    
+
     printf("\nGiocatore %d configurato!\n", i + 1);
         printf("Nome: %s\n", giocatori[i]->nome);
         printf("Resistenza: %d\n", giocatori[i]->resistenza);
