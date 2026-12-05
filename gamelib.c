@@ -1,10 +1,11 @@
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
 #include <ctype.h>
 #include "gamelib.h"
+
+#define NUMERO_LIVELLI 6
 
 struct Parametri_di_difficolta{
     int probabilita_pilastro_muro;
@@ -21,8 +22,8 @@ struct Parametri_di_difficolta{
 static int numero_giocatori = 0;
 static struct Giocatore *giocatori[4] = {NULL};
 static enum Difficolta difficolta;
-static struct Livello *primo_Livello =NULL;
-static int gioco_impostato = 0; //0 se il gioco non è stato impostato, 1 se il gioco è stato impostato
+static struct Livello *primo_livello = NULL;
+static int gioco_impostato = 0; //0 se il gioco non è stato impostato, 1 se il gioco è stato impostato (lo imposta chiudi_mappa())
 
 static const struct Parametri_di_difficolta parametri[3] = {
     {30, 10, 50, 30, 20, 30, 0, 1, 40},     /* Visitatore */
@@ -38,6 +39,7 @@ static const int probabilita_oggetti[4] = {
 };
 
 
+static void svuota_buffer(void);
 static void libera_giocatori(void);
 static void libera_lista(struct Livello **testa);
 static int numero_casuale(int min, int max);
@@ -46,14 +48,14 @@ static int evento(int percentuale);
 static int limita(int valore, int min, int max);
 static int leggi_intero(const char *messaggio, int min, int max);
 static int genera_muri(struct Livello *livello, enum Difficolta difficolta);
-static struct Cella *trova_cella_libera(struct Livello *livello, int primo_livello);
-static int genera_mappa(struct Livello **testa, enum Difficolta difficolta, int primo_livello);
+static struct Cella *trova_cella_libera(struct Livello *livello, int escludi_partenza);
+static int genera_mappa(struct Livello **testa, enum Difficolta difficolta);
 
 
 void imposta_gioco(void) {
 
     libera_giocatori();
-    libera_lista(&primo_Livello);
+    libera_lista(&primo_livello);
     gioco_impostato = 0;
 
     printf("---------- IMPOSTAZIONI GIOCO ----------\n");
@@ -96,6 +98,12 @@ void imposta_gioco(void) {
             printf("Errore nella lettura del nome.\n");
             libera_giocatori();
             return;
+        }
+
+        /* Se non c'e' il '\n' il nome era piu' lungo del buffer:
+           scarto i caratteri rimasti, altrimenti finirebbero nella lettura successiva */
+        if (strchr(giocatori[i]->nome, '\n') == NULL) {
+            svuota_buffer();
         }
 
         giocatori[i]->nome[strcspn(giocatori[i]->nome, "\n")] = '\0';
@@ -190,12 +198,20 @@ void imposta_gioco(void) {
 
     printf("Difficolta selezionata: %d\n", scelta_difficolta);
 
-    gioco_impostato = 1;
+    /* TODO: qui va il menu del game master (genera_mappa, inserisci_livello,
+       cancella_livello, modifica_cella, stampa_mappa, stampa_livello, chiudi_mappa).
+       gioco_impostato deve diventare 1 solo dentro chiudi_mappa(), quando la mappa
+       rispetta tutti i vincoli. */
 }
 
 
 
 void gioca(void) {
+
+    if (!gioco_impostato) {
+        printf("Il gioco non e' stato impostato: scegli prima l'opzione 1.\n");
+        return;
+    }
 
 }
 
@@ -207,6 +223,17 @@ void termina_gioco(void) {
 
 void crediti(void) {
     
+}
+
+
+/* SCARTA I CARATTERI RIMASTI NEL BUFFER DI INPUT FINO A FINE RIGA */
+static void svuota_buffer(void) {
+
+    int c;
+
+    while ((c = getchar()) != '\n' && c != EOF) {
+        /* legge e scarta */
+    }
 }
 
 
@@ -229,11 +256,7 @@ static int leggi_intero(const char *messaggio, int min, int max) {
         /* CONTROLLA SE LA RIGA È TROPPO LUNGA */
         if (strchr(input, '\n') == NULL && !feof(stdin)) {
 
-            int carattere;
-
-            while ((carattere = getchar()) != '\n' && carattere != EOF) {
-                /* Svuota il resto della riga. */
-            }
+            svuota_buffer();
 
             printf("Input troppo lungo.\n");
             continue;
@@ -339,10 +362,11 @@ static struct Livello *crea_livello(enum Tipo_livello tipo){
 }
 
 
-
-static int inserisci_livello(struct Livello **testa,
-                             struct Livello *nuovo_livello,
-                             int posizione) {
+/* INSERISCE UN NODO NELLA LISTA IN POSIZIONE [0, n]
+(il nome inserisci_livello e' riservato alla funzione del menu del game master) */
+static int inserisci_nodo(struct Livello **testa,
+                          struct Livello *nuovo_livello,
+                          int posizione) {
 
     // Controllo che i parametri ricevuti siano validi
     if (testa == NULL || nuovo_livello == NULL || posizione < 0) {
@@ -399,7 +423,9 @@ static int inserisci_livello(struct Livello **testa,
 }
 
 
-static int elimina_livello(struct Livello **testa, int posizione) {
+/* ELIMINA IL NODO IN POSIZIONE [0, n-1]
+(il nome cancella_livello e' riservato alla funzione del menu del game master) */
+static int elimina_nodo(struct Livello **testa, int posizione) {
     if (testa == NULL || *testa == NULL || posizione < 0) {
         return 0;
     }
@@ -490,7 +516,10 @@ static int genera_muri(struct Livello *livello, enum Difficolta difficolta){
     return 1;
 }
 
-static struct Cella *trova_cella_libera(struct Livello *livello, int primo_livello){
+/* RESTITUISCE UNA CELLA CORRIDOIO LIBERA (senza entita' e senza oggetto) SCELTA A CASO.
+Se escludi_partenza e' diverso da 0 la cella (0,0) non viene mai scelta
+(serve per il primo livello, dove partono i giocatori) */
+static struct Cella *trova_cella_libera(struct Livello *livello, int escludi_partenza){
     if(livello == NULL){
         return NULL;
     }
@@ -501,7 +530,7 @@ static struct Cella *trova_cella_libera(struct Livello *livello, int primo_livel
     for(int i = 0; i < RIGHE; i++){
         for(int j = 0; j < COLONNE; j++){
 
-            if(primo_livello && i == 0 && j == 0){
+            if(escludi_partenza && i == 0 && j == 0){
                 continue;
             }
 
@@ -523,7 +552,7 @@ static struct Cella *trova_cella_libera(struct Livello *livello, int primo_livel
     for(int i = 0; i < RIGHE; i++){
         for(int j = 0; j < COLONNE; j++){
 
-            if(primo_livello && i == 0 && j == 0){
+            if(escludi_partenza && i == 0 && j == 0){
                 continue;
             }
 
@@ -544,33 +573,48 @@ static struct Cella *trova_cella_libera(struct Livello *livello, int primo_livel
 }
 
 
-static int genera_mappa(struct Livello **testa, enum Difficolta difficolta, int primo_livello){
+/* CREA NUMERO_LIVELLI LIVELLI (eliminando quelli precedenti).
+Restituisce 1 se tutto va bene, 0 in caso di errore */
+static int genera_mappa(struct Livello **testa, enum Difficolta difficolta){
     if(testa == NULL || difficolta < visitatore || difficolta > incubo){
-        return -1;
+        return 0;
     }
 
-    libera_lista(&testa);
-    
-    for(int i = 0;i<=6; i++){
-        struct livello *nuovo_livello = crea_livello(i);
+    /* Elimino i livelli creati in precedenza */
+    libera_lista(testa);
+
+    /* Creo i livelli, ognuno con un tipo casuale */
+    for(int i = 0; i < NUMERO_LIVELLI; i++){
+        struct Livello *nuovo_livello = crea_livello((enum Tipo_livello)numero_casuale(atrio_giallo, fuggi_fuggi));
+
         if(nuovo_livello == NULL){
-            
             libera_lista(testa);
-            return -1;  
+            return 0;
         }
-        inserisci_livello(testa, nuovo_livello, i);
 
-    }
-    
-struct Livello *corrente = *testa;
-
-while(corrente != NULL){
-
-    if(!genera_muri(corrente, difficolta)){
-        libera_lista(testa);
-        return -1;
+        if(!inserisci_nodo(testa, nuovo_livello, i)){
+            free(nuovo_livello);
+            libera_lista(testa);
+            return 0;
+        }
     }
 
-    corrente = corrente->sotto;
-}
+    /* Genero i muri su ogni livello */
+    struct Livello *corrente = *testa;
+
+    while(corrente != NULL){
+
+        if(!genera_muri(corrente, difficolta)){
+            libera_lista(testa);
+            return 0;
+        }
+
+        corrente = corrente->sotto;
+    }
+
+    /* TODO: varco (tutti i livelli tranne l'ultimo), scala (tutti tranne il primo),
+       3 frammenti in livelli diversi, uscita + custode nell'ultimo livello,
+       poi entita' e oggetti sulle celle corridoio (la cella (0,0) del primo livello resta libera) */
+
+    return 1;
 }
