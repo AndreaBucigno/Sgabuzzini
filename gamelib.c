@@ -396,30 +396,6 @@ static int inserisci_livello(struct Livello **testa,
 }
 
 
-
-/* STAMPA LA LISTA DALLA TESTA ALLA CODA */
-static void stampa_lista(struct Livello *testa) {
-    printf("\nLista in avanti: ");
-
-    while (testa != NULL) {
-        printf("[%d] ", testa->tipo);
-        testa = testa->sotto;
-    }
-
-    printf("NULL\n");
-}
-
-
-/* LIBERA TUTTI I NODI DELLA LISTA DI TEST */
-static void libera_lista_test(struct Livello *testa) {
-
-    while (testa != NULL) {
-        struct Livello *successivo = testa->sotto;
-        free(testa);
-        testa = successivo;
-    }
-}
-
 static int elimina_livello(struct Livello **testa, int posizione) {
     if (testa == NULL || *testa == NULL || posizione < 0) {
         return 0;
