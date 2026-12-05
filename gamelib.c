@@ -21,7 +21,7 @@ struct Parametri_di_difficolta{
 static int numero_giocatori = 0;
 static struct Giocatore *giocatori[4] = {NULL};
 static enum Difficolta difficolta;
-static struct Livello *livelloIniziale =NULL;
+static struct Livello *primo_Livello =NULL;
 static int gioco_impostato = 0; //0 se il gioco non è stato impostato, 1 se il gioco è stato impostato
 
 static const struct Parametri_di_difficolta parametri[3] = {
@@ -335,6 +335,61 @@ static struct Livello *crea_livello(enum Tipo_livello tipo){
 }
 
 
-static int inserisci_livello(struct Livello **testa, struct Livello *nuovo_livello, int posizione){
-    
+
+static int inserisci_livello(struct Livello **testa,
+                             struct Livello *nuovo_livello,
+                             int posizione) {
+
+    // Controllo che i parametri ricevuti siano validi
+    if (testa == NULL || nuovo_livello == NULL || posizione < 0) {
+        printf("Errore: parametri non validi.\n");
+        return 0;
+    }
+
+    // CASO 1: la lista è vuota
+    if (*testa == NULL) {
+        // In una lista vuota è possibile inserire solo in posizione 0
+        if (posizione != 0) {
+            return 0;
+        }
+        // Il nuovo livello diventa la testa della lista
+        *testa = nuovo_livello;
+        return 1;
+    }
+
+    // CASO 2: inserimento in testa (posizione 0)
+    if (posizione == 0) {
+        nuovo_livello->sotto = *testa;
+        (*testa)->sopra = nuovo_livello;
+        *testa = nuovo_livello;
+
+        return 1;
+    }
+
+    // CASO 3: inserimento in mezzo oppure in coda
+
+    // Creo un puntatore temporaneo che parte dalla testa
+    // senza modificare il puntatore originale della lista
+    struct Livello *precedente = *testa;
+
+    for (int i = 0; i < posizione - 1; i++) {
+
+        // Se non esiste un nodo successivo, la posizione non è valida
+        if (precedente->sotto == NULL) {
+            return 0;
+        }
+        precedente = precedente->sotto;
+    }
+
+    struct Livello *successivo = precedente->sotto;
+    nuovo_livello->sopra = precedente;
+    nuovo_livello->sotto = successivo;
+    precedente->sotto = nuovo_livello;
+
+    /* Se esiste un nodo successivo, aggiorno anche il suo collegamento
+     all'indietro*/
+    if (successivo != NULL) {
+        successivo->sopra = nuovo_livello;
+    }
+    return 1;
 }
