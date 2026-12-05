@@ -45,6 +45,7 @@ static int tira_dado(int facce);
 static int evento(int percentuale);
 static int limita(int valore, int min, int max);
 static int leggi_intero(const char *messaggio, int min, int max);
+static int genera_muri(struct Livello *livello, enum Difficolta difficolta);
 
 
 
@@ -462,3 +463,29 @@ static int conta_livelli(struct Livello *testa) {
     return count;
 }
 
+static int genera_muri(struct Livello *livello, enum Difficolta difficolta){
+    //verifico che il livello non sia null e che la difficolta sia valida quindi un int compreso tra 0 e 2
+    if(livello == NULL || difficolta < visitatore || difficolta > incubo){
+        return 0;
+    }
+
+    for(int i = 0; i < RIGHE; i++){
+        for(int j = 0; j < COLONNE; j++){
+
+            if((i % 2) != 0 && (j % 2) != 0){
+
+                int risultato = evento(parametri[difficolta].probabilita_pilastro_muro);
+
+                if(risultato == -1){
+                    return 0;
+                }
+
+                if(risultato == 1){
+                    livello->griglia[i][j].tipo = muro;
+                }
+            }
+        }
+    }
+
+    return 1;
+}
