@@ -6,12 +6,36 @@
 #include <ctype.h>
 #include "gamelib.h"
 
+struct Parametri_di_difficolta{
+    int probabilita_pilastro_muro;
+    int probabilita_entita;
+    int probabilita_sorridente;
+    int probabilita_segugio;
+    int probabilita_festaiolo;
+    int probabilita_oggetto;
+    int ronzio_min;
+    int ronzio_max;
+    int sanita_latte;
+};
 
 static int numero_giocatori = 0;
 static struct Giocatore *giocatori[4] = {NULL};
 static enum Difficolta difficolta;
 static struct Livello *livelloIniziale =NULL;
 static int gioco_impostato = 0; //0 se il gioco non è stato impostato, 1 se il gioco è stato impostato
+
+static const struct Parametri_di_difficolta parametri[3] = {
+    {30, 10, 50, 30, 20, 30, 0, 1, 40},     /* Visitatore */
+    {60, 20, 40, 35, 25, 20, 1, 1, 30},    /* Smarrito */
+    {90, 30, 30, 40, 30, 10, 1, 2, 20}    /* Incubo */
+};
+
+static const int probabilita_oggetti[4] = {
+    40, //latte_di_mandorla
+    25,//torcia
+    15,//walkie_talkie
+    20//mappa_stropicciata
+};
 
 
 static void libera_giocatori(void);
@@ -22,9 +46,11 @@ static int limita(int valore, int min, int max);
 static int leggi_intero(const char *messaggio, int min, int max);
 
 
+
 void imposta_gioco(void) {
 
     libera_giocatori();
+    gioco_impostato = 0;
 
     printf("---------- IMPOSTAZIONI GIOCO ----------\n");
 
@@ -56,6 +82,7 @@ void imposta_gioco(void) {
 
     int viandante_scelto = 0;
 
+    /* CONFIGURAZIONE GIOCATORI */
     for (int i = 0; i < numero_giocatori; i++) {
 
         /* NOME */
@@ -136,22 +163,32 @@ void imposta_gioco(void) {
             giocatori[i]->frammenti[j] = NULL;
         }
 
-    }
-
-    printf("\nGiocatore %d configurato!\n", i + 1);
+        /* RIEPILOGO GIOCATORE */
+        printf("\nGiocatore %d configurato!\n", i + 1);
         printf("Nome: %s\n", giocatori[i]->nome);
         printf("Resistenza: %d\n", giocatori[i]->resistenza);
         printf("Fortuna: %d\n", giocatori[i]->fortuna);
+    }
 
-        difficolta = leggi_intero("\nInserisci la difficolta (1[Visitatore]-2[Smarrito]-3[Incubo]): ", 1, 3);
-        if(difficolta == -1){
-            printf("Lettura interrotta.\n");
-            libera_giocatori();
-            return;
-        }
-        difficolta = (enum Difficolta)(difficolta - 1); // Converti in enum Difficolta
-        printf("Difficolta selezionata: %d\n", difficolta+1);
+    /* SCELTA DIFFICOLTA */
+    int scelta_difficolta = leggi_intero(
+        "\nInserisci la difficolta (1[Visitatore]-2[Smarrito]-3[Incubo]): ",
+        1, 3
+    );
+
+    if (scelta_difficolta == -1) {
+        printf("Lettura interrotta.\n");
+        libera_giocatori();
+        return;
+    }
+
+    difficolta = (enum Difficolta)(scelta_difficolta - 1);
+
+    printf("Difficolta selezionata: %d\n", scelta_difficolta);
+
+    gioco_impostato = 1;
 }
+
 
 
 void gioca(void) {
