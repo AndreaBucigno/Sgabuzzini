@@ -47,6 +47,7 @@ static int leggi_intero(const char *messaggio, int min, int max);
 
 
 
+
 void imposta_gioco(void) {
 
     libera_giocatori();
@@ -202,7 +203,7 @@ void termina_gioco(void) {
 
 
 void crediti(void) {
-
+    
 }
 
 
@@ -392,4 +393,93 @@ static int inserisci_livello(struct Livello **testa,
         successivo->sopra = nuovo_livello;
     }
     return 1;
+}
+
+
+
+/* STAMPA LA LISTA DALLA TESTA ALLA CODA */
+static void stampa_lista(struct Livello *testa) {
+    printf("\nLista in avanti: ");
+
+    while (testa != NULL) {
+        printf("[%d] ", testa->tipo);
+        testa = testa->sotto;
+    }
+
+    printf("NULL\n");
+}
+
+
+/* LIBERA TUTTI I NODI DELLA LISTA DI TEST */
+static void libera_lista_test(struct Livello *testa) {
+
+    while (testa != NULL) {
+        struct Livello *successivo = testa->sotto;
+        free(testa);
+        testa = successivo;
+    }
+}
+
+static int elimina_livello(struct Livello **testa, int posizione) {
+    if (testa == NULL || *testa == NULL || posizione < 0) {
+        return 0;
+    }
+
+    // 1. Raggiungimento del nodo da eliminare
+    struct Livello *corrente = *testa;
+
+    for (int i = 0; i < posizione; i++) {
+        if (corrente->sotto == NULL) {
+            return 0;
+        }
+        corrente = corrente->sotto;
+    }
+
+    // 2 . Caso: eliminazione della testa
+    if (corrente->sopra == NULL) {
+        *testa = corrente->sotto;
+
+        if (*testa != NULL) {
+            (*testa)->sopra = NULL;
+        }
+    }
+    // 3. Caso: eliminazione in mezzo o in coda
+    else {
+        // se corrente->sotto è NULL, allora corrente->sopra->sotto diventa NULL, quindi l'ultimo nodo della lista
+        corrente->sopra->sotto = corrente->sotto; 
+
+        if (corrente->sotto != NULL) {
+            // es se qui avevo tre nodi A->B->C e voglio eliminare B, allora A->sotto = C e C->sopra = A
+            corrente->sotto->sopra = corrente->sopra; 
+        }
+    }
+    free(corrente);
+
+    return 1;
+}
+
+
+static void libera_lista(struct Livello **testa){
+    if(testa == NULL || *testa == NULL) {
+        return;
+    }
+    struct Livello *corrente = *testa;
+    while(corrente != NULL){
+        struct Livello *precedente = corrente->sotto;
+        free(corrente);
+        corrente = precedente;
+    }
+    *testa = NULL;
+}
+
+static int conta_livelli(struct Livello *testa) {
+    int count = 0;
+    struct Livello *corrente = testa;
+
+    while (corrente != NULL) {
+        count++;
+        corrente = corrente->sotto;
+    }
+
+    return count;
 }
