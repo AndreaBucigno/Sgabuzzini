@@ -46,8 +46,8 @@ static int evento(int percentuale);
 static int limita(int valore, int min, int max);
 static int leggi_intero(const char *messaggio, int min, int max);
 static int genera_muri(struct Livello *livello, enum Difficolta difficolta);
-static struct Cella *trova_cella_libera(struct Livello *livello);
-
+static struct Cella *trova_cella_libera(struct Livello *livello, int primo_livello);
+static int genera_mappa(struct Livello **testa, enum Difficolta difficolta, int primo_livello);
 
 
 void imposta_gioco(void) {
@@ -541,4 +541,36 @@ static struct Cella *trova_cella_libera(struct Livello *livello, int primo_livel
     }
 
     return NULL;
+}
+
+
+static int genera_mappa(struct Livello **testa, enum Difficolta difficolta, int primo_livello){
+    if(testa == NULL || difficolta < visitatore || difficolta > incubo){
+        return -1;
+    }
+
+    libera_lista(&testa);
+    
+    for(int i = 0;i<=6; i++){
+        struct livello *nuovo_livello = crea_livello(i);
+        if(nuovo_livello == NULL){
+            
+            libera_lista(testa);
+            return -1;  
+        }
+        inserisci_livello(testa, nuovo_livello, i);
+
+    }
+    
+struct Livello *corrente = *testa;
+
+while(corrente != NULL){
+
+    if(!genera_muri(corrente, difficolta)){
+        libera_lista(testa);
+        return -1;
+    }
+
+    corrente = corrente->sotto;
+}
 }
