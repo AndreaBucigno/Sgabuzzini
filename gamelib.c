@@ -441,9 +441,9 @@ static void libera_lista(struct Livello **testa){
     }
     struct Livello *corrente = *testa;
     while(corrente != NULL){
-        struct Livello *precedente = corrente->sotto;
+        struct Livello *successivo = corrente->sotto;
         free(corrente);
-        corrente = precedente;
+        corrente = successivo;
     }
     *testa = NULL;
 }
