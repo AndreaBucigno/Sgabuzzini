@@ -63,6 +63,8 @@ static int genera_mappa(struct Livello **testa, enum Difficolta difficolta);
 static struct Cella *piazza_cella(struct Livello *livello, enum Tipo_cella tipo, int escludi_partenza);
 static enum Tipo_entita genera_entita(enum Difficolta difficolta);
 static enum Tipo_oggetto genera_oggetto(void);
+static int popola_livello_con_entita_e_oggetti(struct Livello *livello, enum Difficolta difficolta, int e_primo_livello);
+static void stampa_mappa(void);
 
 void imposta_gioco(void) {
 
@@ -209,6 +211,11 @@ void imposta_gioco(void) {
     difficolta = (enum Difficolta)(scelta_difficolta - 1);
 
     printf("Difficolta selezionata: %d\n", scelta_difficolta);
+
+    /* TEMPORANEO: serve solo per vedere la mappa a schermo.
+       Da togliere quando scrivo il menu del game master */
+    genera_mappa(&primo_livello, difficolta);
+    stampa_mappa();
 
     /* TODO: qui va il menu del game master (genera_mappa, inserisci_livello,
        cancella_livello, modifica_cella, stampa_mappa, stampa_livello, chiudi_mappa).
@@ -771,28 +778,6 @@ static int popola_livello_con_entita_e_oggetti(struct Livello *livello,enum Diff
     return 1;
 }
 
-static char *simbolo_cella(struct Cella *cella){
-    if(cella == NULL){
-        return NULL;
-    }
-    switch(cella->tipo){
-        case corridoio:
-            return ".";
-        case muro:
-            return "#";
-        case varco:
-            return "V";
-        case scala:
-            return "S"; 
-        case frammento:
-            return "F";
-        case uscita:
-            return "U";
-        default:
-            return "?";
-    }
-}
-
 static char simbolo_cella(const struct Cella *cella){
     if(cella == NULL){
         return '?';
@@ -832,7 +817,7 @@ static char simbolo_cella(const struct Cella *cella){
     }
 }
 
-static int costruisci_griglia_livello(const struct Livello *livello){
+static int stampa_griglia_livello(const struct Livello *livello){
     if(livello == NULL){
         return 0;
     }

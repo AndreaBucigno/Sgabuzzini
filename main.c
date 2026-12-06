@@ -12,7 +12,7 @@ int main() {
     char *fine_conversione;
     long numero;
 
-    srand(1); // Inizializzo il generatore di numeri casuali
+    srand((unsigned)time(NULL)); // Inizializzo il generatore di numeri casuali
 
     do {
         printf("╔═══════════════════════════════╗\n");
