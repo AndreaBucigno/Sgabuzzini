@@ -718,3 +718,38 @@ static enum Tipo_oggetto genera_oggetto(void){
     }
 }
 
+static int popola_livello_con_entita_e_oggetti(struct Livello *livello,enum Difficolta difficolta,int e_primo_livello) {
+    if (livello == NULL || difficolta < visitatore || difficolta > incubo) {
+        return 0;
+    }
+
+    for (int riga = 0; riga < RIGHE; riga++) {
+        for (int colonna = 0; colonna < COLONNE; colonna++) {
+            struct Cella *cella = &livello->griglia[riga][colonna];
+
+            /* Nelle sole celle corridoio */
+            if (cella->tipo != corridoio) {
+                continue;
+            }
+
+            /* La casella iniziale resta libera */
+            if (e_primo_livello &&
+                riga == 0 &&
+                colonna == 0) {
+                continue;
+            }
+
+            /* Prima estrazione indipendente: entità */
+            if (evento(parametri[difficolta].probabilita_entita) == 1) {
+                cella->entita = genera_entita(difficolta);
+            }
+
+            /* Seconda estrazione indipendente: oggetto */
+            if (evento(parametri[difficolta].probabilita_oggetto) == 1) {
+                cella->oggetto = genera_oggetto();
+            }
+        }
+    }
+
+    return 1;
+}
