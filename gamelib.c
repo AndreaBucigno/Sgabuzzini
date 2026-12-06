@@ -671,7 +671,14 @@ static int genera_mappa(struct Livello **testa, enum Difficolta difficolta){
         indice++;
     }
 
-    /* TODO: entita' e oggetti sulle celle corridoio (la cella (0,0) del primo livello resta libera) */
+    corrente = *testa;
+    while(corrente != NULL){
+        if(!popola_livello_con_entita_e_oggetti(corrente, difficolta, corrente == *testa)){
+            libera_lista(testa);
+            return 0;
+        }
+        corrente = corrente->sotto;
+    }
     return 1;
 }
 
