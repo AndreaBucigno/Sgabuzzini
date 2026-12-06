@@ -19,6 +19,16 @@ struct Parametri_di_difficolta{
     int sanita_latte;
 };
 
+static const char *nomi_livelli[7] = {
+    "Atrio giallo",
+    "Magazzino",
+    "Tubature",
+    "Piscine",
+    "Parcheggio",
+    "Uffici",
+    "Fuggi fuggi"
+};
+
 static int numero_giocatori = 0;
 static struct Giocatore *giocatori[4] = {NULL};
 static enum Difficolta difficolta;
@@ -759,4 +769,103 @@ static int popola_livello_con_entita_e_oggetti(struct Livello *livello,enum Diff
     }
 
     return 1;
+}
+
+static char *simbolo_cella(struct Cella *cella){
+    if(cella == NULL){
+        return NULL;
+    }
+    switch(cella->tipo){
+        case corridoio:
+            return ".";
+        case muro:
+            return "#";
+        case varco:
+            return "V";
+        case scala:
+            return "S"; 
+        case frammento:
+            return "F";
+        case uscita:
+            return "U";
+        default:
+            return "?";
+    }
+}
+
+static char simbolo_cella(const struct Cella *cella){
+    if(cella == NULL){
+        return '?';
+    }
+
+    /* L'entita' ha la precedenza sul tipo di cella */
+    if(cella->entita != nessuna_entita){
+        switch(cella->entita){
+            case sorridente:
+                return 'R';
+            case segugio:
+                return 'G';
+            case festaiolo:
+                return 'P';
+            case custode:
+                return 'C';
+            default:
+                return '?';
+        }
+    }
+
+    switch(cella->tipo){
+        case corridoio:
+            return '.';
+        case muro:
+            return '#';
+        case varco:
+            return 'V';
+        case scala:
+            return 'S';
+        case frammento:
+            return 'F';
+        case uscita:
+            return 'U';
+        default:
+            return '?';
+    }
+}
+
+static int costruisci_griglia_livello(const struct Livello *livello){
+    if(livello == NULL){
+        return 0;
+    }
+
+    for(int i = 0; i < RIGHE; i++){
+        for(int j = 0; j < COLONNE; j++){
+            printf("%c ", simbolo_cella(&livello->griglia[i][j]));
+        }
+        printf("\n");
+    }
+
+    return 1;
+}
+
+static void stampa_mappa(void){
+    if(primo_livello == NULL){
+        printf("La mappa non e' stata generata.\n");
+        return;
+    }
+
+    struct Livello *corrente = primo_livello;
+    int posizione = 0;
+
+    printf("Mappa dei livelli:\n\n");
+
+    while(corrente != NULL){
+        printf("Livello %d: %s\n", posizione, nomi_livelli[corrente->tipo]);
+        stampa_griglia_livello(corrente);
+        printf("\n");
+        corrente = corrente->sotto;
+        posizione++;
+    }
+
+    printf("Legenda: . corridoio, # muro, V varco, S scala, F frammento, U uscita\n");
+    printf("Entita': R sorridente, G segugio, P festaiolo, C custode (si trova sopra la cella uscita)\n");
 }
