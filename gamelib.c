@@ -51,8 +51,8 @@ static int genera_muri(struct Livello *livello, enum Difficolta difficolta);
 static struct Cella *trova_cella_libera(struct Livello *livello, int escludi_partenza);
 static int genera_mappa(struct Livello **testa, enum Difficolta difficolta);
 static struct Cella *piazza_cella(struct Livello *livello, enum Tipo_cella tipo, int escludi_partenza);
-
-
+static enum Tipo_entita genera_entita(enum Difficolta difficolta);
+static enum Tipo_oggetto genera_oggetto(void);
 
 void imposta_gioco(void) {
 
@@ -687,3 +687,34 @@ static struct Cella *piazza_cella(struct Livello *livello, enum Tipo_cella tipo,
 
     return cella;
 }
+
+static enum Tipo_entita genera_entita(enum Difficolta difficolta){
+    //genero un numero casuale tra 1 e 100 e lo confronto con le probabilità definite 
+    //per la difficoltà selezionata.
+    // In base al risultato, restituisco il tipo di entità corrispondente.
+    int casuale = numero_casuale(1, 100);
+
+    if(casuale <= parametri[difficolta].probabilita_sorridente){
+        return sorridente;
+    } else if(casuale <= parametri[difficolta].probabilita_sorridente + parametri[difficolta].probabilita_segugio){
+        return segugio;
+    } else {
+        return festaiolo;
+    }
+}
+
+//funzione complementare a genera_entita ma questa volta non serve passare la difficolta perche non c'e differenza di probabilita tra le difficolta
+static enum Tipo_oggetto genera_oggetto(void){
+    int numero_casuale_oggetto = numero_casuale(1,100);
+
+    if(numero_casuale_oggetto <= probabilita_oggetti[0]){
+        return latte_di_mandorla;
+    } else if(numero_casuale_oggetto <= probabilita_oggetti[0] + probabilita_oggetti[1]){
+        return torcia;
+    } else if(numero_casuale_oggetto <= probabilita_oggetti[0] + probabilita_oggetti[1] + probabilita_oggetti[2]){
+        return walkie_talkie;
+    } else {
+        return mappa_stropicciata;
+    }
+}
+
