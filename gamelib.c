@@ -65,6 +65,8 @@ static enum Tipo_entita genera_entita(enum Difficolta difficolta);
 static enum Tipo_oggetto genera_oggetto(void);
 static int popola_livello_con_entita_e_oggetti(struct Livello *livello, enum Difficolta difficolta, int e_primo_livello);
 static void stampa_mappa(void);
+static void menu_game_master(void);
+
 
 void imposta_gioco(void) {
 
@@ -212,15 +214,9 @@ void imposta_gioco(void) {
 
     printf("Difficolta selezionata: %d\n", scelta_difficolta);
 
-    /* TEMPORANEO: serve solo per vedere la mappa a schermo.
-       Da togliere quando scrivo il menu del game master */
-    genera_mappa(&primo_livello, difficolta);
-    stampa_mappa();
+    //chiamata alla funzione menu_game_master() per permettere al game master di inserire i livelli e le celle speciali
+    menu_game_master();
 
-    /* TODO: qui va il menu del game master (genera_mappa, inserisci_livello,
-       cancella_livello, modifica_cella, stampa_mappa, stampa_livello, chiudi_mappa).
-       gioco_impostato deve diventare 1 solo dentro chiudi_mappa(), quando la mappa
-       rispetta tutti i vincoli. */
 }
 
 
@@ -853,4 +849,58 @@ static void stampa_mappa(void){
 
     printf("Legenda: . corridoio, # muro, V varco, S scala, F frammento, U uscita\n");
     printf("Entita': R sorridente, G segugio, P festaiolo, C custode (si trova sopra la cella uscita)\n");
+}
+
+static void menu_game_master(void){
+    int scelta = 0;
+    int fine = 0;
+
+    do{
+        printf("\n--- MENU GAME MASTER ---\n");
+        printf("1. Genera mappa casuale\n");
+        printf("2. Inserisci livello\n");
+        printf("3. Cancella livello\n");
+        printf("4. Modifica cella\n");
+        printf("5. Stampa mappa\n");
+        printf("6. Stampa livello\n");
+        printf("7. Chiudi mappa e torna al menu principale\n");
+
+        scelta = leggi_intero("Scegli un'opzione: ", 1, 7);
+
+        /* Input terminato (EOF): esco dal menu */
+        if(scelta == -1){
+            printf("Lettura interrotta.\n");
+            return;
+        }
+
+        switch(scelta){
+            case 1:
+                if(genera_mappa(&primo_livello, difficolta)){
+                    printf("Mappa generata con successo.\n");
+                } else {
+                    printf("Errore nella generazione della mappa.\n");
+                }
+                break;
+            case 2:
+                printf("Funzione non ancora implementata.\n");
+                break;
+            case 3:
+                printf("Funzione non ancora implementata.\n");
+                break;
+            case 4:
+                printf("Funzione non ancora implementata.\n");
+                break;
+            case 5:
+                stampa_mappa();
+                break;
+            case 6:
+                printf("Funzione non ancora implementata.\n");
+                break;
+            case 7:
+                /* TEMPORANEO: chiudi_mappa() controllera' i vincoli e,
+                   solo se rispettati, impostera' gioco_impostato a 1 */
+                fine = 1;
+                break;
+        }
+    }while(fine == 0);
 }
