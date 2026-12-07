@@ -5,8 +5,8 @@ Aggiungere a questo README eventuali estensioni al progetto assegnato, e scelte 
 
 
 
-Nome:
+Nome: Andrea
 
-Cognome:
+Cognome: Bucigno
 
-Matricola:
+Matricola: 403798
