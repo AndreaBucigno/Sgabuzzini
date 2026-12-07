@@ -65,7 +65,11 @@ static enum Tipo_entita genera_entita(enum Difficolta difficolta);
 static enum Tipo_oggetto genera_oggetto(void);
 static int popola_livello_con_entita_e_oggetti(struct Livello *livello, enum Difficolta difficolta, int e_primo_livello);
 static void stampa_mappa(void);
+static struct Livello *crea_livello_casuale(enum Difficolta difficolta, int e_primo_livello);
 static void menu_game_master(void);
+static void inserisci_livello(void);
+static void cancella_livello(void);
+
 
 
 void imposta_gioco(void) {
@@ -851,6 +855,96 @@ static void stampa_mappa(void){
     printf("Entita': R sorridente, G segugio, P festaiolo, C custode (si trova sopra la cella uscita)\n");
 }
 
+
+static struct Livello *crea_livello_casuale(enum Difficolta difficolta, int e_primo_livello){
+    if(difficolta < visitatore || difficolta > incubo){
+        return NULL;
+    }
+
+    struct Livello *nuovo_livello = crea_livello((enum Tipo_livello)numero_casuale(atrio_giallo, fuggi_fuggi));
+
+    if(nuovo_livello == NULL){
+        return NULL;
+    }
+
+    if(!genera_muri(nuovo_livello, difficolta)){
+        free(nuovo_livello);
+        return NULL;
+    }
+
+    /* Piazzo le celle speciali (se il livello va in testa, la cella (0,0) resta libera) */
+    if(piazza_cella(nuovo_livello, varco, e_primo_livello) == NULL){
+        free(nuovo_livello);
+        return NULL;
+    }
+
+    if(piazza_cella(nuovo_livello, scala, e_primo_livello) == NULL){
+        free(nuovo_livello);
+        return NULL;
+    }
+
+    if(!popola_livello_con_entita_e_oggetti(nuovo_livello, difficolta, e_primo_livello)){
+        free(nuovo_livello);
+        return NULL;
+    }
+
+    return nuovo_livello;
+}
+
+static void inserisci_livello(void){
+    int n = conta_livelli(primo_livello);
+
+    printf("Posizioni valide: da 0 (diventa il primo livello) a %d (diventa l'ultimo).\n", n);
+
+    int posizione = leggi_intero("In quale posizione vuoi inserire il livello? ", 0, n);
+
+    /* Input terminato (EOF) */
+    if(posizione == -1){
+        printf("Lettura interrotta.\n");
+        return;
+    }
+
+    struct Livello *nuovo_livello = crea_livello_casuale(difficolta, posizione == 0);
+
+    if(nuovo_livello == NULL){
+        printf("Errore nella creazione del livello.\n");
+        return;
+    }
+
+    if(!inserisci_nodo(&primo_livello, nuovo_livello, posizione)){
+        free(nuovo_livello);
+        printf("Errore nell'inserimento del livello.\n");
+        return;
+    }
+
+    printf("Livello inserito in posizione %d.\n", posizione);
+}
+
+static void cancella_livello(void){
+    int n = conta_livelli(primo_livello);
+
+    if(n == 0){
+        printf("Non ci sono livelli da cancellare.\n");
+        return;
+    }
+    stampa_mappa();
+    printf("\nPosizioni valide: da 0 (primo livello) a %d (ultimo livello).\n", n - 1);
+    int posizione = leggi_intero("Quale livello vuoi cancellare? ", 0, n - 1);
+
+    /* Input terminato (EOF) */
+    if(posizione == -1){
+        printf("Lettura interrotta.\n");
+        return;
+    }
+
+    if(!elimina_nodo(&primo_livello, posizione)){
+        printf("Errore nella cancellazione del livello.\n");
+        return;
+    }
+
+    printf("Livello in posizione %d cancellato.\n", posizione);
+}
+
 static void menu_game_master(void){
     int scelta = 0;
     int fine = 0;
@@ -882,10 +976,10 @@ static void menu_game_master(void){
                 }
                 break;
             case 2:
-                printf("Funzione non ancora implementata.\n");
+                inserisci_livello();
                 break;
             case 3:
-                printf("Funzione non ancora implementata.\n");
+                cancella_livello();
                 break;
             case 4:
                 printf("Funzione non ancora implementata.\n");
