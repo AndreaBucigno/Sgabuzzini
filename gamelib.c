@@ -69,6 +69,7 @@ static struct Livello *crea_livello_casuale(enum Difficolta difficolta, int e_pr
 static void menu_game_master(void);
 static void inserisci_livello(void);
 static void cancella_livello(void);
+static int rimuovi_cella_tipo(struct Livello *livello, enum Tipo_cella tipo);
 
 
 
@@ -952,6 +953,26 @@ static void inserisci_livello(void){
     printf("Livello inserito in posizione %d.\n", posizione);
 }
 
+
+
+static int rimuovi_cella_tipo(struct Livello *livello, enum Tipo_cella tipo){
+    if(livello == NULL){
+        return 0;
+    }
+
+    for(int i = 0; i < RIGHE; i++){
+        for(int j = 0; j < COLONNE; j++){
+            if(livello->griglia[i][j].tipo == tipo){
+                livello->griglia[i][j].tipo = corridoio;
+                return 1;
+            }
+        }
+    }
+
+    return 0;
+}
+
+
 static void cancella_livello(void){
     int n = conta_livelli(primo_livello);
 
@@ -959,8 +980,10 @@ static void cancella_livello(void){
         printf("Non ci sono livelli da cancellare.\n");
         return;
     }
+
     stampa_mappa();
     printf("\nPosizioni valide: da 0 (primo livello) a %d (ultimo livello).\n", n - 1);
+
     int posizione = leggi_intero("Quale livello vuoi cancellare? ", 0, n - 1);
 
     /* Input terminato (EOF) */
@@ -972,6 +995,28 @@ static void cancella_livello(void){
     if(!elimina_nodo(&primo_livello, posizione)){
         printf("Errore nella cancellazione del livello.\n");
         return;
+    }
+
+    /* Se è stato eliminato il primo livello */
+    if(posizione == 0 && primo_livello != NULL){
+        if(!rimuovi_cella_tipo(primo_livello, scala)){
+            printf("Errore: scala non trovata nel nuovo primo livello.\n");
+            return;
+        }
+    }
+
+    /* Se è stato eliminato l'ultimo livello */
+    if(posizione == n - 1 && primo_livello != NULL){
+        struct Livello *ultimo = primo_livello;
+
+        while(ultimo->sotto != NULL){
+            ultimo = ultimo->sotto;
+        }
+
+        if(!rimuovi_cella_tipo(ultimo, varco)){
+            printf("Errore: varco non trovato nel nuovo ultimo livello.\n");
+            return;
+        }
     }
 
     printf("Livello in posizione %d cancellato.\n", posizione);
