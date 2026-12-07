@@ -5,7 +5,7 @@
 #include <ctype.h>
 #include "gamelib.h"
 
-int main() {
+int main(void) {
     int scelta = 0;
     int fine = 0; // variabile che consente il ciclo (0 per entrare nel ciclo != 0 per uscire)
     char input[100];
