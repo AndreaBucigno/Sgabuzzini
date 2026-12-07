@@ -65,7 +65,7 @@ static enum Tipo_entita genera_entita(enum Difficolta difficolta);
 static enum Tipo_oggetto genera_oggetto(void);
 static int popola_livello_con_entita_e_oggetti(struct Livello *livello, enum Difficolta difficolta, int e_primo_livello);
 static void stampa_mappa(void);
-static struct Livello *crea_livello_casuale(enum Difficolta difficolta, int e_primo_livello);
+static struct Livello *crea_livello_casuale(enum Difficolta difficolta, int e_primo_livello, int e_ultimo_livello);
 static void menu_game_master(void);
 static void inserisci_livello(void);
 static void cancella_livello(void);
@@ -856,7 +856,7 @@ static void stampa_mappa(void){
 }
 
 
-static struct Livello *crea_livello_casuale(enum Difficolta difficolta, int e_primo_livello){
+static struct Livello *crea_livello_casuale(enum Difficolta difficolta, int e_primo_livello, int e_ultimo_livello){
     if(difficolta < visitatore || difficolta > incubo){
         return NULL;
     }
@@ -873,15 +873,16 @@ static struct Livello *crea_livello_casuale(enum Difficolta difficolta, int e_pr
     }
 
     /* Piazzo le celle speciali (se il livello va in testa, la cella (0,0) resta libera) */
-    if(piazza_cella(nuovo_livello, varco, e_primo_livello) == NULL){
+    if(!e_ultimo_livello && piazza_cella(nuovo_livello, varco, e_primo_livello) == NULL){
         free(nuovo_livello);
         return NULL;
     }
 
-    if(piazza_cella(nuovo_livello, scala, e_primo_livello) == NULL){
+    if(!e_primo_livello && piazza_cella(nuovo_livello, scala, e_primo_livello) == NULL){
         free(nuovo_livello);
         return NULL;
     }
+    
 
     if(!popola_livello_con_entita_e_oggetti(nuovo_livello, difficolta, e_primo_livello)){
         free(nuovo_livello);
@@ -893,6 +894,8 @@ static struct Livello *crea_livello_casuale(enum Difficolta difficolta, int e_pr
 
 static void inserisci_livello(void){
     int n = conta_livelli(primo_livello);
+    struct Livello *vecchio_primo = NULL;
+    struct Livello *vecchio_ultimo = NULL;
 
     printf("Posizioni valide: da 0 (diventa il primo livello) a %d (diventa l'ultimo).\n", n);
 
@@ -904,7 +907,20 @@ static void inserisci_livello(void){
         return;
     }
 
-    struct Livello *nuovo_livello = crea_livello_casuale(difficolta, posizione == 0);
+    if(posizione == 0){
+        vecchio_primo = primo_livello;
+    }
+
+    //verifico anche che n>0 senno la pima condizione sarebbe uguale a posizione == 0 se n = 0 
+    if(posizione == n && n>0){
+        struct Livello *corrente = primo_livello;
+        while(corrente->sotto != NULL){
+            corrente=corrente->sotto;
+        }
+        vecchio_ultimo = corrente;
+    }
+
+    struct Livello *nuovo_livello = crea_livello_casuale(difficolta,posizione == 0,posizione == n);
 
     if(nuovo_livello == NULL){
         printf("Errore nella creazione del livello.\n");
@@ -915,6 +931,22 @@ static void inserisci_livello(void){
         free(nuovo_livello);
         printf("Errore nell'inserimento del livello.\n");
         return;
+    }
+
+    if(posizione == 0 && vecchio_primo != NULL){
+        if(piazza_cella(vecchio_primo, scala, 0) == NULL){
+            elimina_nodo(&primo_livello,posizione);
+            printf("Errore: impossibile aggiungere la scala al vecchio primo livello.\n");
+            return;
+        }
+    }
+
+    if(posizione == n && vecchio_ultimo !=NULL){
+        if(piazza_cella(vecchio_ultimo,varco,0)==NULL){
+            elimina_nodo(&primo_livello,posizione);
+            printf("Errore: impossibile aggiungere il varco al vecchio ultimo livello.\n");
+            return;
+        }
     }
 
     printf("Livello inserito in posizione %d.\n", posizione);
