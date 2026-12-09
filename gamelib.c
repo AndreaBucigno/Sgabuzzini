@@ -33,7 +33,7 @@ static int numero_giocatori = 0;
 static struct Giocatore *giocatori[4] = {NULL};
 static enum Difficolta difficolta;
 static struct Livello *primo_livello = NULL;
-static int gioco_impostato = 0; //0 se il gioco non è stato impostato, 1 se il gioco è stato impostato (lo imposta chiudi_mappa())
+static int gioco_impostato = 0; /* 0 se il gioco non è impostato, 1 se è impostato da chiudi_mappa() */
 
 static const struct Parametri_di_difficolta parametri[3] = {
     {30, 10, 50, 30, 20, 30, 0, 1, 40},     /* Visitatore */
@@ -42,10 +42,10 @@ static const struct Parametri_di_difficolta parametri[3] = {
 };
 
 static const int probabilita_oggetti[4] = {
-    40, //latte_di_mandorla
-    25,//torcia
-    15,//walkie_talkie
-    20//mappa_stropicciata
+    40, /* Latte di mandorla */
+    25, /* Torcia */
+    15, /* Walkie-talkie */
+    20 /* Mappa stropicciata */
 };
 
 
@@ -70,6 +70,16 @@ static void menu_game_master(void);
 static void inserisci_livello(void);
 static void cancella_livello(void);
 static int rimuovi_cella_tipo(struct Livello *livello, enum Tipo_cella tipo);
+static void menu_modifica_cella(struct Cella *cella);
+static void modifica_tipo_cella(struct Cella *cella);
+static void modifica_entita_cella(struct Cella *cella);
+static void modifica_oggetto_cella(struct Cella *cella);
+static const char *toStringTipoCella(enum Tipo_cella tipo);
+static const char *toStringTipoEntita(enum Tipo_entita entita);
+static const char *toStringTipoOggetto(enum Tipo_oggetto oggetto);
+static void modifica_entita_cella(struct Cella *cella);
+static void modifica_oggetto_cella(struct Cella *cella);
+static void stampa_livello(struct Livello *livello);
 
 
 
@@ -81,7 +91,7 @@ void imposta_gioco(void) {
 
     printf("---------- IMPOSTAZIONI GIOCO ----------\n");
 
-    /* NUMERO GIOCATORI */
+    /* === NUMERO GIOCATORI === */
     numero_giocatori = leggi_intero(
         "Inserisci il numero dei giocatori (1-4): ", 1, 4
     );
@@ -93,7 +103,7 @@ void imposta_gioco(void) {
 
     printf("Numero di giocatori selezionato: %d\n", numero_giocatori);
 
-    /* ALLOCAZIONE GIOCATORI */
+    /* === ALLOCAZIONE GIOCATORI === */
     for (int i = 0; i < numero_giocatori; i++) {
 
         giocatori[i] = malloc(sizeof(*giocatori[i]));
@@ -109,10 +119,10 @@ void imposta_gioco(void) {
 
     int viandante_scelto = 0;
 
-    /* CONFIGURAZIONE GIOCATORI */
+    /* === CONFIGURAZIONE GIOCATORI === */
     for (int i = 0; i < numero_giocatori; i++) {
 
-        /* NOME */
+        /* Nome del giocatore */
         printf("\nInserisci il nome del giocatore numero %d: ", i + 1);
 
         if (fgets(giocatori[i]->nome, sizeof(giocatori[i]->nome), stdin) == NULL) {
@@ -121,15 +131,16 @@ void imposta_gioco(void) {
             return;
         }
 
-        /* Se non c'e' il '\n' il nome era piu' lungo del buffer:
-           scarto i caratteri rimasti, altrimenti finirebbero nella lettura successiva */
+        /* Se manca il '\n', il nome supera la capacità del buffer.
+           Scarto i caratteri rimanenti per evitare che vengano letti
+           come input della richiesta successiva. */
         if (strchr(giocatori[i]->nome, '\n') == NULL) {
             svuota_buffer();
         }
 
         giocatori[i]->nome[strcspn(giocatori[i]->nome, "\n")] = '\0';
 
-        /* STATISTICHE INIZIALI */
+        /* Generazione delle statistiche iniziali */
         giocatori[i]->resistenza = tira_dado(20);
         giocatori[i]->fortuna = tira_dado(20);
 
@@ -137,7 +148,7 @@ void imposta_gioco(void) {
         printf("Resistenza: %d\n", giocatori[i]->resistenza);
         printf("Fortuna: %d\n", giocatori[i]->fortuna);
 
-        /* SCELTA SPECIALIZZAZIONE */
+        /* Scelta della specializzazione */
         printf("\nScegli la tua specializzazione:\n");
         printf("1. Mantieni i valori\n");
         printf("2. +3 resistenza, -3 fortuna\n");
@@ -180,11 +191,11 @@ void imposta_gioco(void) {
                 break;
         }
 
-        /* LIMITAZIONE STATISTICHE */
+        /* Limito le statistiche all'intervallo consentito */
         giocatori[i]->resistenza = limita(giocatori[i]->resistenza, 1, 20);
         giocatori[i]->fortuna = limita(giocatori[i]->fortuna, 1, 20);
 
-        /* INIZIALIZZAZIONE ALTRI CAMPI */
+        /* Inizializzazione degli altri campi del giocatore */
         giocatori[i]->sanita_mentale = 100;
         giocatori[i]->livello = NULL;
         giocatori[i]->riga = 0;
@@ -196,14 +207,14 @@ void imposta_gioco(void) {
             giocatori[i]->frammenti[j] = NULL;
         }
 
-        /* RIEPILOGO GIOCATORE */
+        /* Riepilogo del giocatore configurato */
         printf("\nGiocatore %d configurato!\n", i + 1);
         printf("Nome: %s\n", giocatori[i]->nome);
         printf("Resistenza: %d\n", giocatori[i]->resistenza);
         printf("Fortuna: %d\n", giocatori[i]->fortuna);
     }
 
-    /* SCELTA DIFFICOLTA */
+    /* === SCELTA DIFFICOLTÀ === */
     int scelta_difficolta = leggi_intero(
         "\nInserisci la difficolta (1[Visitatore]-2[Smarrito]-3[Incubo]): ",
         1, 3
@@ -219,7 +230,7 @@ void imposta_gioco(void) {
 
     printf("Difficolta selezionata: %d\n", scelta_difficolta);
 
-    //chiamata alla funzione menu_game_master() per permettere al game master di inserire i livelli e le celle speciali
+    /* Avvio il menu Game Master per configurare i livelli e le celle speciali */
     menu_game_master();
 
 }
@@ -246,19 +257,20 @@ void crediti(void) {
 }
 
 
-/* SCARTA I CARATTERI RIMASTI NEL BUFFER DI INPUT FINO A FINE RIGA */
+/* Scarta i caratteri rimanenti nel buffer fino alla fine della riga */
 static void svuota_buffer(void) {
 
     int c;
 
     while ((c = getchar()) != '\n' && c != EOF) {
-        /* legge e scarta */
+        /* Legge e scarta il carattere */
     }
 }
 
 
-/* LEGGE UN INTERO E VERIFICA CHE SIA NELL'INTERVALLO INDICATO
-funzione di supporto per cosi che non debba riscrivere sempre lo stesso pezzo di codice */
+/* Legge un intero e verifica che rientri nell'intervallo indicato.
+ * Centralizza la lettura e la validazione degli input numerici.
+ */
 static int leggi_intero(const char *messaggio, int min, int max) {
 
     char input[100];
@@ -273,7 +285,7 @@ static int leggi_intero(const char *messaggio, int min, int max) {
             return -1;
         }
 
-        /* CONTROLLA SE LA RIGA È TROPPO LUNGA */
+        /* Verifica se la riga supera la capacità del buffer */
         if (strchr(input, '\n') == NULL && !feof(stdin)) {
 
             svuota_buffer();
@@ -285,7 +297,7 @@ static int leggi_intero(const char *messaggio, int min, int max) {
         errno = 0;
         valore = strtol(input, &fine, 10);
 
-        /* IGNORA GLI SPAZI DOPO IL NUMERO */
+        /* Ignora gli spazi presenti dopo il numero */
         while (isspace((unsigned char)*fine)) {
             fine++;
         }
@@ -303,7 +315,7 @@ static int leggi_intero(const char *messaggio, int min, int max) {
 }
 
 
-/* GENERA UN NUMERO CASUALE TRA MIN E MAX */
+/* Genera un numero casuale compreso tra min e max */
 static int numero_casuale(int min, int max) {
 
     if (min > max) {
@@ -314,7 +326,7 @@ static int numero_casuale(int min, int max) {
 }
 
 
-/* SIMULA IL LANCIO DI UN DADO */
+/* Simula il lancio di un dado con il numero di facce indicato */
 static int tira_dado(int facce) {
 
     if (facce <= 0) {
@@ -325,7 +337,7 @@ static int tira_dado(int facce) {
 }
 
 
-/* GENERA UN EVENTO CON UNA DETERMINATA PROBABILITA */
+/* Genera un evento in base alla probabilità indicata */
 static int evento(int percentuale) {
 
     if (percentuale < 0 || percentuale > 100) {
@@ -336,7 +348,7 @@ static int evento(int percentuale) {
 }
 
 
-/* LIMITA UN VALORE ALL'INTERVALLO [MIN, MAX] */
+/* Limita un valore all'intervallo [min, max] */
 static int limita(int valore, int min, int max) {
 
     if (valore < min) {
@@ -349,7 +361,7 @@ static int limita(int valore, int min, int max) {
 }
 
 
-/* LIBERA LA MEMORIA DEI GIOCATORI */
+/* Libera la memoria allocata per i giocatori */
 static void libera_giocatori(void) {
 
     for (int i = 0; i < 4; i++) {
@@ -360,7 +372,7 @@ static void libera_giocatori(void) {
     numero_giocatori = 0;
 }
 
-//Creazione funzione crea_livello
+/* Crea un livello del tipo indicato e inizializza la relativa griglia */
 static struct Livello *crea_livello(enum Tipo_livello tipo){
     struct Livello *nuovo_livello =malloc(sizeof(*nuovo_livello));
     if(nuovo_livello == NULL){
@@ -382,30 +394,31 @@ static struct Livello *crea_livello(enum Tipo_livello tipo){
 }
 
 
-/* INSERISCE UN NODO NELLA LISTA IN POSIZIONE [0, n]
-(il nome inserisci_livello e' riservato alla funzione del menu del game master) */
+/* Inserisce un nodo nella lista nella posizione [0, n].
+ * Il nome inserisci_livello è riservato alla funzione del menu Game Master.
+ */
 static int inserisci_nodo(struct Livello **testa,
                           struct Livello *nuovo_livello,
                           int posizione) {
 
-    // Controllo che i parametri ricevuti siano validi
+    /* Verifica che i parametri ricevuti siano validi */
     if (testa == NULL || nuovo_livello == NULL || posizione < 0) {
         printf("Errore: parametri non validi.\n");
         return 0;
     }
 
-    // CASO 1: la lista è vuota
+    /* Caso: lista vuota */
     if (*testa == NULL) {
-        // In una lista vuota è possibile inserire solo in posizione 0
+        /* In una lista vuota è consentito solo l'inserimento in posizione 0 */
         if (posizione != 0) {
             return 0;
         }
-        // Il nuovo livello diventa la testa della lista
+        /* Il nuovo livello diventa la testa della lista */
         *testa = nuovo_livello;
         return 1;
     }
 
-    // CASO 2: inserimento in testa (posizione 0)
+    /* Caso: inserimento in testa */
     if (posizione == 0) {
         nuovo_livello->sotto = *testa;
         (*testa)->sopra = nuovo_livello;
@@ -414,15 +427,16 @@ static int inserisci_nodo(struct Livello **testa,
         return 1;
     }
 
-    // CASO 3: inserimento in mezzo oppure in coda
+    /* Caso: inserimento in mezzo o in coda */
 
-    // Creo un puntatore temporaneo che parte dalla testa
-    // senza modificare il puntatore originale della lista
+    /* Uso un puntatore temporaneo che parte dalla testa senza modificare
+     * il puntatore originale della lista.
+     */
     struct Livello *precedente = *testa;
 
     for (int i = 0; i < posizione - 1; i++) {
 
-        // Se non esiste un nodo successivo, la posizione non è valida
+        /* Se non esiste un nodo successivo, la posizione non è valida */
         if (precedente->sotto == NULL) {
             return 0;
         }
@@ -434,8 +448,8 @@ static int inserisci_nodo(struct Livello **testa,
     nuovo_livello->sotto = successivo;
     precedente->sotto = nuovo_livello;
 
-    /* Se esiste un nodo successivo, aggiorno anche il suo collegamento
-     all'indietro*/
+    /* Se esiste un nodo successivo, aggiorno anche il collegamento
+     all'indietro per mantenere coerente la lista. */
     if (successivo != NULL) {
         successivo->sopra = nuovo_livello;
     }
@@ -443,14 +457,15 @@ static int inserisci_nodo(struct Livello **testa,
 }
 
 
-/* ELIMINA IL NODO IN POSIZIONE [0, n-1]
-(il nome cancella_livello e' riservato alla funzione del menu del game master) */
+/* Elimina il nodo nella posizione [0, n-1].
+ * Il nome cancella_livello è riservato alla funzione del menu Game Master.
+ */
 static int elimina_nodo(struct Livello **testa, int posizione) {
     if (testa == NULL || *testa == NULL || posizione < 0) {
         return 0;
     }
 
-    // 1. Raggiungimento del nodo da eliminare
+    /* Individua il nodo da eliminare */
     struct Livello *corrente = *testa;
 
     for (int i = 0; i < posizione; i++) {
@@ -460,7 +475,7 @@ static int elimina_nodo(struct Livello **testa, int posizione) {
         corrente = corrente->sotto;
     }
 
-    // 2 . Caso: eliminazione della testa
+    /* Caso: eliminazione della testa */
     if (corrente->sopra == NULL) {
         *testa = corrente->sotto;
 
@@ -468,13 +483,13 @@ static int elimina_nodo(struct Livello **testa, int posizione) {
             (*testa)->sopra = NULL;
         }
     }
-    // 3. Caso: eliminazione in mezzo o in coda
+    /* Caso: eliminazione in mezzo o in coda */
     else {
-        // se corrente->sotto è NULL, allora corrente->sopra->sotto diventa NULL, quindi l'ultimo nodo della lista
+        /* Se corrente->sotto è NULL, il nodo corrente è l'ultimo della lista. */
         corrente->sopra->sotto = corrente->sotto; 
 
         if (corrente->sotto != NULL) {
-            // es se qui avevo tre nodi A->B->C e voglio eliminare B, allora A->sotto = C e C->sopra = A
+            /* Se la lista è A->B->C e rimuovo B, collego direttamente A con C. */
             corrente->sotto->sopra = corrente->sopra; 
         }
     }
@@ -510,7 +525,7 @@ static int conta_livelli(struct Livello *testa) {
 }
 
 static int genera_muri(struct Livello *livello, enum Difficolta difficolta){
-    //verifico che il livello non sia null e che la difficolta sia valida quindi un int compreso tra 0 e 2
+    /* Verifica che il livello esista e che la difficoltà sia valida. */
     if(livello == NULL || difficolta < visitatore || difficolta > incubo){
         return 0;
     }
@@ -536,9 +551,10 @@ static int genera_muri(struct Livello *livello, enum Difficolta difficolta){
     return 1;
 }
 
-/* RESTITUISCE UNA CELLA CORRIDOIO LIBERA (senza entita' e senza oggetto) SCELTA A CASO.
-Se escludi_partenza e' diverso da 0 la cella (0,0) non viene mai scelta
-(serve per il primo livello, dove partono i giocatori) */
+/* Restituisce una cella corridoio libera, priva di entità e oggetti, scelta a caso.
+ * Se escludi_partenza è diverso da 0, la cella (0,0) non viene selezionata.
+ * Questo comportamento serve per il primo livello, dove iniziano i giocatori.
+ */
 static struct Cella *trova_cella_libera(struct Livello *livello, int escludi_partenza){
     if(livello == NULL){
         return NULL;
@@ -566,7 +582,7 @@ static struct Cella *trova_cella_libera(struct Livello *livello, int escludi_par
         return NULL;
     }
 
-    /* Scelgo casualmente una cella tra quelle disponibili */
+    /* Seleziono casualmente una delle celle disponibili */
     int scelta = numero_casuale(0, celle_libere - 1);
 
     for(int i = 0; i < RIGHE; i++){
@@ -593,17 +609,18 @@ static struct Cella *trova_cella_libera(struct Livello *livello, int escludi_par
 }
 
 
-/* CREA NUMERO_LIVELLI LIVELLI (eliminando quelli precedenti).
-Restituisce 1 se tutto va bene, 0 in caso di errore */
+/* Genera NUMERO_LIVELLI livelli, eliminando quelli precedenti.
+ * Restituisce 1 in caso di successo, 0 in caso di errore.
+ */
 static int genera_mappa(struct Livello **testa, enum Difficolta difficolta){
     if(testa == NULL || difficolta < visitatore || difficolta > incubo){
         return 0;
     }
 
-    /* Elimino i livelli creati in precedenza */
+    /* Elimino gli eventuali livelli creati in precedenza */
     libera_lista(testa);
 
-    /* Creo i livelli, ognuno con un tipo casuale */
+    /* Creo i livelli assegnando a ciascuno un tipo casuale */
     for(int i = 0; i < NUMERO_LIVELLI; i++){
         struct Livello *nuovo_livello = crea_livello((enum Tipo_livello)numero_casuale(atrio_giallo, fuggi_fuggi));
 
@@ -619,7 +636,7 @@ static int genera_mappa(struct Livello **testa, enum Difficolta difficolta){
         }
     }
 
-    /* Genero i muri su ogni livello */
+    /* Genero i muri di ogni livello */
     struct Livello *corrente = *testa;
 
     while(corrente != NULL){
@@ -633,7 +650,7 @@ static int genera_mappa(struct Livello **testa, enum Difficolta difficolta){
     }
 
     
-        /* Scelgo 3 livelli diversi che avranno un frammento */
+        /* Seleziono tre livelli distinti che conterranno un frammento */
     int f1 = numero_casuale(0, NUMERO_LIVELLI - 1);
     int f2;
     int f3;
@@ -646,7 +663,7 @@ static int genera_mappa(struct Livello **testa, enum Difficolta difficolta){
         f3 = numero_casuale(0, NUMERO_LIVELLI - 1);
     } while(f3 == f1 || f3 == f2);
 
-    /* Piazzo le celle speciali, un livello alla volta */
+    /* Dispongo le celle speciali, procedendo un livello alla volta */
     corrente = *testa;
     int indice = 0;
 
@@ -654,26 +671,26 @@ static int genera_mappa(struct Livello **testa, enum Difficolta difficolta){
         int primo = (corrente == *testa);
         int ultimo = (corrente->sotto == NULL);
 
-        /* varco: tutti i livelli tranne l'ultimo */
+        /* Il varco è presente in tutti i livelli tranne l'ultimo */
         if(!ultimo && piazza_cella(corrente, varco, primo) == NULL){
             libera_lista(testa);
             return 0;
         }
 
-        /* scala: tutti i livelli tranne il primo */
+        /* La scala è presente in tutti i livelli tranne il primo */
         if(!primo && piazza_cella(corrente, scala, primo) == NULL){
             libera_lista(testa);
             return 0;
         }
 
-        /* frammento: solo nei 3 livelli estratti */
+        /* Il frammento è presente soltanto nei tre livelli selezionati */
         if((indice == f1 || indice == f2 || indice == f3) &&
            piazza_cella(corrente, frammento, primo) == NULL){
             libera_lista(testa);
             return 0;
         }
 
-        /* uscita con il custode: solo nell'ultimo livello */
+        /* L'uscita e il custode sono presenti soltanto nell'ultimo livello */
         if(ultimo){
             struct Cella *cella_uscita = piazza_cella(corrente, uscita, primo);
 
@@ -701,8 +718,9 @@ static int genera_mappa(struct Livello **testa, enum Difficolta difficolta){
 }
 
 
-/* TRASFORMA UNA CELLA CORRIDOIO LIBERA, SCELTA A CASO, IN UNA CELLA DI TIPO "tipo".
-Restituisce la cella, oppure NULL se non ci sono celle libere */
+/* Trasforma una cella corridoio libera, scelta casualmente, nel tipo indicato.
+ * Restituisce un puntatore alla cella oppure NULL se non ci sono celle libere.
+ */
 static struct Cella *piazza_cella(struct Livello *livello, enum Tipo_cella tipo, int escludi_partenza){
     struct Cella *cella = trova_cella_libera(livello, escludi_partenza);
 
@@ -714,9 +732,10 @@ static struct Cella *piazza_cella(struct Livello *livello, enum Tipo_cella tipo,
 }
 
 static enum Tipo_entita genera_entita(enum Difficolta difficolta){
-    //genero un numero casuale tra 1 e 100 e lo confronto con le probabilità definite 
-    //per la difficoltà selezionata.
-    // In base al risultato, restituisco il tipo di entità corrispondente.
+    /* Genero un numero casuale tra 1 e 100 e lo confronto con le probabilità
+     * previste per la difficoltà selezionata. In base al risultato,
+     * restituisco il tipo di entità corrispondente.
+     */
     int casuale = numero_casuale(1, 100);
 
     if(casuale <= parametri[difficolta].probabilita_sorridente){
@@ -728,7 +747,7 @@ static enum Tipo_entita genera_entita(enum Difficolta difficolta){
     }
 }
 
-//funzione complementare a genera_entita ma questa volta non serve passare la difficolta perche non c'e differenza di probabilita tra le difficolta
+/* Genera un oggetto casuale. Le probabilità non dipendono dalla difficoltà. */
 static enum Tipo_oggetto genera_oggetto(void){
     int numero_casuale_oggetto = numero_casuale(1,100);
 
@@ -752,24 +771,24 @@ static int popola_livello_con_entita_e_oggetti(struct Livello *livello,enum Diff
         for (int colonna = 0; colonna < COLONNE; colonna++) {
             struct Cella *cella = &livello->griglia[riga][colonna];
 
-            /* Nelle sole celle corridoio */
+            /* Popolo soltanto le celle di tipo corridoio */
             if (cella->tipo != corridoio) {
                 continue;
             }
 
-            /* La casella iniziale resta libera */
+            /* Mantengo libera la cella iniziale */
             if (e_primo_livello &&
                 riga == 0 &&
                 colonna == 0) {
                 continue;
             }
 
-            /* Prima estrazione indipendente: entità */
+            /* Prima estrazione indipendente: generazione dell'entità */
             if (evento(parametri[difficolta].probabilita_entita) == 1) {
                 cella->entita = genera_entita(difficolta);
             }
 
-            /* Seconda estrazione indipendente: oggetto */
+            /* Seconda estrazione indipendente: generazione dell'oggetto */
             if (evento(parametri[difficolta].probabilita_oggetto) == 1) {
                 cella->oggetto = genera_oggetto();
             }
@@ -784,7 +803,7 @@ static char simbolo_cella(const struct Cella *cella){
         return '?';
     }
 
-    /* L'entita' ha la precedenza sul tipo di cella */
+    /* Il simbolo dell'entità ha precedenza su quello del tipo di cella */
     if(cella->entita != nessuna_entita){
         switch(cella->entita){
             case sorridente:
@@ -873,7 +892,7 @@ static struct Livello *crea_livello_casuale(enum Difficolta difficolta, int e_pr
         return NULL;
     }
 
-    /* Piazzo le celle speciali (se il livello va in testa, la cella (0,0) resta libera) */
+    /* Dispongo le celle speciali; se il livello è il primo, mantengo libera la cella (0,0). */
     if(!e_ultimo_livello && piazza_cella(nuovo_livello, varco, e_primo_livello) == NULL){
         free(nuovo_livello);
         return NULL;
@@ -902,7 +921,7 @@ static void inserisci_livello(void){
 
     int posizione = leggi_intero("In quale posizione vuoi inserire il livello? ", 0, n);
 
-    /* Input terminato (EOF) */
+    /* Interruzione dell'input (EOF) */
     if(posizione == -1){
         printf("Lettura interrotta.\n");
         return;
@@ -912,7 +931,7 @@ static void inserisci_livello(void){
         vecchio_primo = primo_livello;
     }
 
-    //verifico anche che n>0 senno la pima condizione sarebbe uguale a posizione == 0 se n = 0 
+    /* Verifico n > 0 per distinguere l'inserimento in coda da quello in testa nella lista vuota. */
     if(posizione == n && n>0){
         struct Livello *corrente = primo_livello;
         while(corrente->sotto != NULL){
@@ -986,7 +1005,7 @@ static void cancella_livello(void){
 
     int posizione = leggi_intero("Quale livello vuoi cancellare? ", 0, n - 1);
 
-    /* Input terminato (EOF) */
+    /* Interruzione dell'input (EOF) */
     if(posizione == -1){
         printf("Lettura interrotta.\n");
         return;
@@ -997,7 +1016,7 @@ static void cancella_livello(void){
         return;
     }
 
-    /* Se è stato eliminato il primo livello */
+    /* Caso: eliminazione del primo livello */
     if(posizione == 0 && primo_livello != NULL){
         if(!rimuovi_cella_tipo(primo_livello, scala)){
             printf("Errore: scala non trovata nel nuovo primo livello.\n");
@@ -1005,7 +1024,7 @@ static void cancella_livello(void){
         }
     }
 
-    /* Se è stato eliminato l'ultimo livello */
+    /* Caso: eliminazione dell'ultimo livello */
     if(posizione == n - 1 && primo_livello != NULL){
         struct Livello *ultimo = primo_livello;
 
@@ -1020,6 +1039,244 @@ static void cancella_livello(void){
     }
 
     printf("Livello in posizione %d cancellato.\n", posizione);
+}
+
+
+/* Gestisce il menu delle modifiche disponibili per la cella selezionata */
+static void menu_modifica_cella(struct Cella *cella){
+    int scelta = 0;
+    int fine = 0;
+
+    if(cella == NULL){
+        printf("Errore: cella non valida.\n");
+        return;
+    }
+
+    do{
+        printf("\n╔══════════════════════════════════╗\n");
+        printf("║             MENU                 ║\n");
+        printf("╠══════════════════════════════════╣\n");
+        printf("║  • [1] Modifica tipo della cella ║\n");
+        printf("║  • [2] Modifica entità           ║\n");
+        printf("║  • [3] Modifica oggetto          ║\n");
+        printf("║  • [4] Torna indietro            ║\n");
+        printf("╚══════════════════════════════════╝\n");
+
+        printf("\nTipo attuale: %d | Entità attuale: %d | Oggetto attuale: %d\n",
+               cella->tipo, cella->entita, cella->oggetto);
+
+        scelta = leggi_intero("Scegli un'opzione: ", 1, 4);
+
+        if(scelta == -1){
+            printf("Lettura interrotta.\n");
+            return;
+        }
+
+        switch(scelta){
+            case 1:
+                modifica_tipo_cella(cella);
+                break;
+
+            case 2:
+                modifica_entita_cella(cella);
+                break;
+
+            case 3:
+                modifica_oggetto_cella(cella);
+                break;
+
+            case 4:
+                fine = 1;
+                break;
+        }
+
+    }while(fine == 0);
+}
+
+static void stampa_livello(struct Livello *livello){
+    if(livello == NULL){
+        printf("Livello non valido.\n");
+        return;
+    }
+
+    printf("\nLivello: %d\n", livello->tipo);
+
+    for(int i = 0; i < RIGHE; i++){
+        for(int j = 0; j < COLONNE; j++){
+            printf("[%d]", livello->griglia[i][j].tipo);
+        }
+        printf("\n");
+    }
+}
+
+/* Seleziona il livello e le coordinate della cella da modificare.
+ * Passa il puntatore alla cella selezionata al menu di modifica.
+ */
+static void modifica_cella(void){
+    int n = conta_livelli(primo_livello);
+
+    if(n == 0){
+        printf("Non ci sono livelli da modificare.\n");
+        return;
+    }
+
+    stampa_mappa();
+
+    int livello = leggi_intero(
+        "Inserisci il livello da modificare: ", 0, n - 1
+    );
+
+    if(livello == -1){
+        printf("Lettura interrotta.\n");
+        return;
+    }
+
+    struct Livello *corrente = primo_livello;
+
+    for(int i = 0; i < livello; i++){
+        corrente = corrente->sotto;
+    }
+
+    stampa_livello(corrente);
+
+    int riga = leggi_intero("Inserisci la riga: ", 0, RIGHE - 1);
+
+    if(riga == -1){
+        printf("Lettura interrotta.\n");
+        return;
+    }
+
+    int colonna = leggi_intero("Inserisci la colonna: ", 0, COLONNE - 1);
+
+    if(colonna == -1){
+        printf("Lettura interrotta.\n");
+        return;
+    }
+
+    struct Cella *cella = &corrente->griglia[riga][colonna];
+
+    menu_modifica_cella(cella);
+}
+
+/* Modifica il tipo della cella selezionata */
+
+static void modifica_tipo_cella(struct Cella *cella){
+    if(cella == NULL){return;}
+
+    printf("\n╔══════════════════════════════════════╗\n");
+    printf("║          MODIFICA TIPO CELLA         ║\n");
+    printf("╠══════════════════════════════════════╣\n");
+    printf("║ Tipo attuale: %-24s║\n", toStringTipoCella(cella->tipo));
+    printf("╠══════════════════════════════════════╣\n");
+    printf("║  [0] Corridoio                       ║\n");
+    printf("║  [1] Muro                            ║\n");
+    printf("║  [2] Varco                           ║\n");
+    printf("║  [3] Scala                           ║\n");
+    printf("║  [4] Frammento                       ║\n");
+    printf("║  [5] Uscita                          ║\n");
+    printf("╚══════════════════════════════════════╝\n");
+
+    int scelta = leggi_intero("Seleziona il nuovo tipo: ", 0, 5);
+
+    if(scelta == -1){
+        printf("Lettura interrotta.\n");
+        return;
+    }
+
+    cella->tipo = (enum Tipo_cella)scelta;
+}
+
+
+static const char *toStringTipoCella(enum Tipo_cella tipo){
+    switch(tipo){
+        case corridoio: return "Corridoio";
+        case muro: return "Muro";
+        case varco: return "Varco";
+        case scala: return "Scala";
+        case frammento: return "Frammento";
+        case uscita: return "Uscita";
+        default: return "Sconosciuto";
+    }
+}
+
+
+
+static const char *toStringTipoEntita(enum Tipo_entita entita){
+    switch(entita){
+        case nessuna_entita: return "Nessuna";
+        case sorridente: return "Sorridente";
+        case segugio: return "Segugio";
+        case festaiolo: return "Festaiolo";
+        case custode: return "Custode";
+        default: return "Sconosciuta";
+    }
+}
+
+static const char *toStringTipoOggetto(enum Tipo_oggetto oggetto){
+    switch(oggetto){
+        case nessun_oggetto: return "Nessuno";
+        case latte_di_mandorla: return "Latte di mandorla";
+        case torcia: return "Torcia";
+        case walkie_talkie: return "Walkie-talkie";
+        case mappa_stropicciata: return "Mappa stropicciata";
+        default: return "Sconosciuto";
+    }
+}
+
+
+static void modifica_entita_cella(struct Cella *cella){
+    if(cella == NULL){
+        return;
+    }
+
+    printf("\n╔══════════════════════════════════════╗\n");
+    printf("║          MODIFICA ENTITÀ             ║\n");
+    printf("╠══════════════════════════════════════╣\n");
+    printf("║ Entità attuale: %-21s║\n", toStringTipoEntita(cella->entita));
+    printf("╠══════════════════════════════════════╣\n");
+    printf("║  [0] Nessuna entità                  ║\n");
+    printf("║  [1] Sorridente                      ║\n");
+    printf("║  [2] Segugio                         ║\n");
+    printf("║  [3] Festaiolo                       ║\n");
+    printf("║  [4] Custode                         ║\n");
+    printf("╚══════════════════════════════════════╝\n");
+
+    int scelta = leggi_intero("Seleziona la nuova entità: ", 0, 4);
+
+    if(scelta == -1){
+        printf("Lettura interrotta.\n");
+        return;
+    }
+
+    cella->entita = (enum Tipo_entita)scelta;
+}
+
+
+static void modifica_oggetto_cella(struct Cella *cella){
+    if(cella == NULL){
+        return;
+    }
+
+    printf("\n╔══════════════════════════════════════╗\n");
+    printf("║          MODIFICA OGGETTO            ║\n");
+    printf("╠══════════════════════════════════════╣\n");
+    printf("║ Oggetto attuale: %-20s║\n", toStringTipoOggetto(cella->oggetto));
+    printf("╠══════════════════════════════════════╣\n");
+    printf("║  [0] Nessun oggetto                  ║\n");
+    printf("║  [1] Latte di mandorla               ║\n");
+    printf("║  [2] Torcia                          ║\n");
+    printf("║  [3] Walkie-talkie                   ║\n");
+    printf("║  [4] Mappa stropicciata              ║\n");
+    printf("╚══════════════════════════════════════╝\n");
+
+    int scelta = leggi_intero("Seleziona il nuovo oggetto: ", 0, 4);
+
+    if(scelta == -1){
+        printf("Lettura interrotta.\n");
+        return;
+    }
+
+    cella->oggetto = (enum Tipo_oggetto)scelta;
 }
 
 static void menu_game_master(void){
@@ -1038,7 +1295,7 @@ static void menu_game_master(void){
 
         scelta = leggi_intero("Scegli un'opzione: ", 1, 7);
 
-        /* Input terminato (EOF): esco dal menu */
+        /* Interruzione dell'input (EOF): esco dal menu */
         if(scelta == -1){
             printf("Lettura interrotta.\n");
             return;
@@ -1059,7 +1316,7 @@ static void menu_game_master(void){
                 cancella_livello();
                 break;
             case 4:
-                printf("Funzione non ancora implementata.\n");
+                modifica_cella();
                 break;
             case 5:
                 stampa_mappa();
@@ -1068,10 +1325,14 @@ static void menu_game_master(void){
                 printf("Funzione non ancora implementata.\n");
                 break;
             case 7:
-                /* TEMPORANEO: chiudi_mappa() controllera' i vincoli e,
-                   solo se rispettati, impostera' gioco_impostato a 1 */
+                /* Temporaneo: chiudi_mappa() verificherà i vincoli della mappa e
+                   imposterà gioco_impostato a 1 soltanto se sono rispettati. */
                 fine = 1;
                 break;
         }
     }while(fine == 0);
 }
+
+
+
+
