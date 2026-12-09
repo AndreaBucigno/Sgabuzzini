@@ -1300,6 +1300,64 @@ static void modifica_oggetto_cella(struct Cella *cella){
     cella->oggetto = (enum Tipo_oggetto)scelta;
 }
 
+
+
+static int chiudi_mappa(void){
+
+    struct Livello *corrente = primo_livello;
+
+    // Controllo che ci siano almeno 6 livelli.
+    int numero_livelli = conta_livelli(corrente);
+
+    if(numero_livelli < 6){
+        return 0;
+    }
+
+    int indice_livello = 0;
+
+    while(corrente != NULL){
+        int numero_varchi = 0;
+        int numero_scale = 0;
+
+        // Scorro tutte le celle del livello corrente.
+        for(int i = 0; i < RIGHE; i++){
+            for(int j = 0; j < COLONNE; j++){
+
+                if(corrente->griglia[i][j].tipo == varco){
+                    numero_varchi++;
+                }
+
+                if(corrente->griglia[i][j].tipo == scala){
+                    numero_scale++;
+                }
+            }
+        }
+        if(indice_livello == 0){
+            if(numero_scale != 0){
+                return 0;
+            }
+        } else {
+            if(numero_scale != 1){
+                return 0;
+            }
+        }
+        if(indice_livello == numero_livelli - 1){
+            if(numero_varchi != 0){
+                return 0;
+            }
+        } else {
+            if(numero_varchi != 1){
+                return 0;
+            }
+        }
+        corrente = corrente->sotto;
+        indice_livello++;
+    }
+
+    return 1;
+}
+
+
 static void menu_game_master(void){
     int scelta = 0;
     int fine = 0;
@@ -1360,10 +1418,11 @@ static void menu_game_master(void){
                 stampa_livello(corrente);
                 break;
             case 7:
-                /* Temporaneo: chiudi_mappa() verificherà i vincoli della mappa e
-                   imposterà gioco_impostato a 1 soltanto se sono rispettati. */
-                fine = 1;
+                gioco_impostato= chiudi_mappa();
+                if(gioco_impostato){fine = 1; break;}
+                printf("Impossibile chiudere la mappa: alcuni vincoli non sono rispettati.\n");
                 break;
+
         }
     }while(fine == 0);
 }
