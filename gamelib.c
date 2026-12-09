@@ -1099,13 +1099,22 @@ static void stampa_livello(struct Livello *livello){
         return;
     }
 
-    printf("\nLivello: %d\n", livello->tipo);
+    printf("\nLivello: %d\n\n", livello->tipo);
+
+    printf("   ");
+
+    for(int j = 0; j < COLONNE; j++){
+        printf("%d  ", j + 1);
+    }
+    printf("\n\n");
 
     for(int i = 0; i < RIGHE; i++){
+        printf("%d  ", i + 1);
+
         for(int j = 0; j < COLONNE; j++){
-            printf("[%d]", livello->griglia[i][j].tipo);
+            printf("[%c]", simbolo_cella(&livello->griglia[i][j]));
         }
-        printf("\n");
+        printf("\n\n");
     }
 }
 
