@@ -1349,7 +1349,15 @@ static void menu_game_master(void){
                 stampa_mappa();
                 break;
             case 6:
-                printf("Funzione non ancora implementata.\n");
+                stampa_mappa();
+                int livello = leggi_intero("Inserisci il livello da modificare: ", 0, conta_livelli(primo_livello) - 1);
+                if(livello == -1){
+                    printf("Lettura interrotta.\n");
+                    return;
+                }
+                struct Livello *corrente = primo_livello;
+                for(int i = 0; i < livello; i++){corrente = corrente->sotto;}
+                stampa_livello(corrente);
                 break;
             case 7:
                 /* Temporaneo: chiudi_mappa() verificherà i vincoli della mappa e
