@@ -1305,6 +1305,7 @@ static void modifica_oggetto_cella(struct Cella *cella){
 static int chiudi_mappa(void){
 
     struct Livello *corrente = primo_livello;
+    struct Livello *tmp = NULL;
 
     // Controllo che ci siano almeno 6 livelli.
     int numero_livelli = conta_livelli(corrente);
@@ -1314,15 +1315,39 @@ static int chiudi_mappa(void){
     }
 
     int indice_livello = 0;
+    int contatore_frammenti=0;
+    int numero_uscite = 0;
+    int numero_custodi = 0;
 
+    if(corrente->griglia[0][0].tipo!= corridoio || corrente->griglia[0][0].entita != nessuna_entita){
+        return 0;
+    }
     while(corrente != NULL){
         int numero_varchi = 0;
         int numero_scale = 0;
-
+        int numero_frammenti = 0;
+        
         // Scorro tutte le celle del livello corrente.
         for(int i = 0; i < RIGHE; i++){
             for(int j = 0; j < COLONNE; j++){
 
+                if(corrente->griglia[i][j].tipo == uscita){
+                    numero_uscite++;
+                    tmp = corrente;
+                }
+
+                if(corrente->griglia[i][j].entita == custode){
+                    numero_custodi++;
+
+                    if(corrente->griglia[i][j].tipo != uscita){
+                        return 0;
+                    }
+                }
+
+                if(corrente->griglia[i][j].tipo == frammento){
+                    numero_frammenti++;
+                    contatore_frammenti++;
+                }
                 if(corrente->griglia[i][j].tipo == varco){
                     numero_varchi++;
                 }
@@ -1330,7 +1355,18 @@ static int chiudi_mappa(void){
                 if(corrente->griglia[i][j].tipo == scala){
                     numero_scale++;
                 }
-            }
+
+                if(corrente->griglia[i][j].tipo == muro && (i%2 == 0 || j%2 == 0)){
+                    return 0;
+                }
+
+                if(corrente->griglia[i][j].tipo == muro && (corrente->griglia[i][j].entita != nessuna_entita || corrente->griglia[i][j].oggetto != nessun_oggetto)){
+                        return 0;
+                    }
+                }
+        }
+        if(numero_frammenti > 1){
+            return 0;
         }
         if(indice_livello == 0){
             if(numero_scale != 0){
@@ -1350,8 +1386,27 @@ static int chiudi_mappa(void){
                 return 0;
             }
         }
+        
         corrente = corrente->sotto;
         indice_livello++;
+    }
+
+    if(contatore_frammenti != 3){
+            return 0;
+        } 
+
+    //verifica ceh ci sia un unica uscita
+    if(numero_uscite != 1){
+        return 0;
+    }
+
+    //verifico che il livello dove sta l'uscita che ho salvato nel doppio for sia veramente l'ultimo e quindi che possa contenre un uscita
+    if(tmp->sotto != NULL){
+        return 0;
+    }
+
+    if(numero_custodi!=1){
+        return 0;
     }
 
     return 1;
