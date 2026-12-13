@@ -79,6 +79,9 @@ static const char *toStringTipoCella(enum Tipo_cella tipo);
 static const char *toStringTipoEntita(enum Tipo_entita entita);
 static const char *toStringTipoOggetto(enum Tipo_oggetto oggetto);
 static void stampa_livello(struct Livello *livello);
+static void mescola_indici(int indici[], int numero_gicatori_attivi); // allora questa funzione serve a mescolare i giocatori per facilitare la gestione dei turni dei giocatori
+static void turno_giocatore(int indice_giocatore);
+static int menu_azioni(void);
 
 
 
@@ -241,12 +244,45 @@ void imposta_gioco(void) {
 
 
 void gioca(void) {
-
+    int array_indici[numero_giocatori];
+    int partita_in_corso = 1;
     if (!gioco_impostato) {
         printf("Il gioco non e' stato impostato: scegli prima l'opzione 1.\n");
         return;
     }
 
+    //inizializzazione della posizione dei giocatori al primo livello nella cella 0 0 
+    for (int i = 0; i < numero_giocatori; i++) {
+        if (giocatori[i] != NULL) {
+            giocatori[i]->livello = primo_livello;
+            giocatori[i]->riga = 0;
+            giocatori[i]->colonna = 0;
+        }
+    }
+
+    do {
+        int numero_attivi = 0;
+
+        // Costruzione dell'array degli indici
+        for (int i = 0; i < numero_giocatori; i++) {
+            if (giocatori[i] != NULL) {
+                array_indici[numero_attivi] = i;
+                numero_attivi++;
+            }
+        }
+
+        // Verifica che ci siano giocatori attivi
+        if (numero_attivi == 0) {
+            partita_in_corso = 0;
+            break;
+        }
+
+        // Mescolamento dell'ordine dei turni
+        mescola_indici(array_indici, numero_attivi);
+
+        
+
+    } while (partita_in_corso);
 }
 
 
@@ -1480,4 +1516,99 @@ static void menu_game_master(void){
 
         }
     }while(fine == 0);
+}
+
+
+//utilizzo l'agorimo Fisher-Yates per semplificare il mescolamento degli indici
+static void mescola_indici(int indici[], int numero_attivi) {
+    for (int i = numero_attivi - 1; i > 0; i--) {
+        int j = numero_casuale(0, i);
+
+        int temporaneo = indici[i];
+        indici[i] = indici[j];
+        indici[j] = temporaneo;
+    }
+}
+
+
+static void turno_giocatore(int indice_giocatore) {
+    if (giocatori[indice_giocatore] == NULL) {
+        return;
+    }
+
+    struct Giocatore *giocatore = giocatori[indice_giocatore];
+
+    int perdita = 0;
+
+    printf("\nIl ronzio dei neon ti perseguita...\n");
+
+    switch (difficolta) {
+        case visitatore:
+            perdita = numero_casuale(0, 1);
+            break;
+
+        case smarrito:
+            perdita = numero_casuale(1, 1);
+            break;
+
+        case incubo:
+            perdita = numero_casuale(1, 2);
+            break;
+    }
+
+    giocatore->sanita_mentale -= perdita;
+
+    if (giocatore->sanita_mentale < 0) {
+        giocatore->sanita_mentale = 0;
+    }
+
+    printf("%s perde %d punti di sanita' mentale.\n",giocatore->nome, perdita);
+
+    if (giocatore->sanita_mentale == 0) {
+        printf("%s ha perso la sanita' mentale ed e' stato eliminato!\n",
+               giocatore->nome);
+        free(giocatore);
+        giocatori[indice_giocatore] = NULL;
+        return;
+    }
+
+    int scelta = menu_azioni();
+
+    switch (scelta) {
+        case 1:
+            break;
+        case 2:
+            break;
+        case 3:
+            break;
+        case 4:
+            break;
+        case 5:
+            break;
+        case 6:
+            break;
+        case 7:
+            break;
+    }
+}
+
+
+static int menu_azioni(void) {
+    int scelta;
+
+    printf("\n╔══════════════════════════════════════╗\n");
+    printf("║              AZIONI                  ║\n");
+    printf("╠══════════════════════════════════════╣\n");
+    printf("║ [1] Muoviti                          ║\n");
+    printf("║ [2] Attraversa un varco              ║\n");
+    printf("║ [3] Risali una scala                 ║\n");
+    printf("║ [4] Sprofonda                        ║\n");
+    printf("║ [5] Passa il turno                   ║\n");
+    printf("║ [6] Mostra giocatore                 ║\n");
+    printf("║ [7] Mostra zona                      ║\n");
+    printf("╚══════════════════════════════════════╝\n");
+
+    scelta = leggi_intero("Seleziona un'azione: ",7,1);
+
+    return scelta;
 }

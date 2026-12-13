@@ -2,6 +2,7 @@
 /gamelib.o
 /gioco
 /main.o
+/sgabuzzini
 
 # Prerequisites
 *.d
