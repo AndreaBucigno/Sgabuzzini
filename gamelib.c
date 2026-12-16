@@ -3,6 +3,7 @@
 #include <string.h>
 #include <errno.h>
 #include <ctype.h>
+#include <limits.h>
 #include "gamelib.h"
 
 #define NUMERO_LIVELLI 6
@@ -83,7 +84,8 @@ static void mescola_indici(int indici[], int numero_gicatori_attivi); // allora 
 static void turno_giocatore(int indice_giocatore);
 static int menu_azioni(void);
 static int muovi_giocatore(struct Giocatore *giocatore);  
-
+static void muovi_entita(void);
+static int sposta_entita_un_passo(struct Livello *livello,int *riga, int *colonna);
 
 
 void imposta_gioco(void) {
@@ -281,6 +283,15 @@ void gioca(void) {
         // Mescolamento dell'ordine dei turni
         mescola_indici(array_indici, numero_attivi);
 
+        // Turno dei giocatori attivi
+        for (int i = 0; i < numero_attivi; i++) {
+            int indice_giocatore = array_indici[i];
+            turno_giocatore(indice_giocatore);
+        }
+
+        if(giocatori[0] == NULL && giocatori[1] == NULL && giocatori[2] == NULL && giocatori[3] == NULL){
+            partita_in_corso = 0;
+        }
         
 
     } while (partita_in_corso);
@@ -1688,7 +1699,156 @@ static int menu_azioni(void) {
     printf("║ [7] Mostra zona                      ║\n");
     printf("╚══════════════════════════════════════╝\n");
 
-    scelta = leggi_intero("Seleziona un'azione: ",7,1);
+    scelta = leggi_intero("Seleziona un'azione: ",1,7);
 
     return scelta;
+}
+
+
+static int sposta_entita_un_passo(struct Livello *livello, int *riga, int *colonna) {
+
+    struct Giocatore *giocatore_piu_vicino = NULL;
+    int distanza_minima = INT_MAX;
+
+    for (int k = 0; k < numero_giocatori; k++) {
+
+        if (giocatori[k] != NULL &&
+            giocatori[k]->livello == livello) {
+
+            int distanza = abs(*riga - giocatori[k]->riga) +
+                           abs(*colonna - giocatori[k]->colonna);
+
+            if (distanza < distanza_minima) {
+                distanza_minima = distanza;
+                giocatore_piu_vicino = giocatori[k];
+            }
+        }
+    }
+
+    if (giocatore_piu_vicino == NULL) {
+        return 0;
+    }
+
+    int nuova_riga = *riga;
+    int nuova_colonna = *colonna;
+
+    /* Primo tentativo: riduco la differenza di riga */
+    if (giocatore_piu_vicino->riga > *riga) {
+        nuova_riga++;
+    } else if (giocatore_piu_vicino->riga < *riga) {
+        nuova_riga--;
+    }
+
+    if (nuova_riga >= 0 && nuova_riga < RIGHE) {
+
+        struct Cella *destinazione =
+            &livello->griglia[nuova_riga][nuova_colonna];
+
+        if (destinazione->tipo != muro &&
+            destinazione->entita == nessuna_entita) {
+
+            struct Cella *partenza =
+                &livello->griglia[*riga][*colonna];
+
+            destinazione->entita = partenza->entita;
+            partenza->entita = nessuna_entita;
+
+            *riga = nuova_riga;
+            *colonna = nuova_colonna;
+
+            return 1;
+        }
+    }
+
+    /* Secondo tentativo: riduco la differenza di colonna */
+    nuova_riga = *riga;
+    nuova_colonna = *colonna;
+
+    if (giocatore_piu_vicino->colonna > *colonna) {
+        nuova_colonna++;
+    } else if (giocatore_piu_vicino->colonna < *colonna) {
+        nuova_colonna--;
+    }
+
+    if (nuova_colonna >= 0 && nuova_colonna < COLONNE) {
+
+        struct Cella *destinazione =
+            &livello->griglia[nuova_riga][nuova_colonna];
+
+        if (destinazione->tipo != muro &&
+            destinazione->entita == nessuna_entita) {
+
+            struct Cella *partenza =
+                &livello->griglia[*riga][*colonna];
+
+            destinazione->entita = partenza->entita;
+            partenza->entita = nessuna_entita;
+
+            *riga = nuova_riga;
+            *colonna = nuova_colonna;
+
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+
+//NB distanza di Manhattan: distanza = |x1 - x2| + |y1 - y2|
+
+static void muovi_entita(void) {
+
+    struct Livello *corrente = primo_livello;
+
+    while (corrente != NULL) {
+
+        struct {
+            int riga;
+            int colonna;
+            enum Tipo_entita tipo;
+        } entita[RIGHE * COLONNE];
+
+        int numero_entita = 0;
+
+        /* Individuo tutte le entità presenti nel livello */
+        for (int i = 0; i < RIGHE; i++) {
+            for (int j = 0; j < COLONNE; j++) {
+
+                enum Tipo_entita tipo =
+                    corrente->griglia[i][j].entita;
+
+                if (tipo != nessuna_entita && tipo != custode) {
+
+                    entita[numero_entita].riga = i;
+                    entita[numero_entita].colonna = j;
+                    entita[numero_entita].tipo = tipo;
+
+                    numero_entita++;
+                }
+            }
+        }
+
+        /* Elaboro le entità individuate */
+        for (int k = 0; k < numero_entita; k++) {
+
+            int riga = entita[k].riga;
+            int colonna = entita[k].colonna;
+
+            int passi = 1;
+
+            if (entita[k].tipo == segugio) {
+                passi = 2;
+            }
+
+            for (int p = 0; p < passi; p++) {
+
+                sposta_entita_un_passo(
+                    corrente, &riga, &colonna
+                );
+            }
+        }
+
+        corrente = corrente->sotto;
+    }
 }
