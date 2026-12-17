@@ -248,61 +248,101 @@ void imposta_gioco(void) {
 }
 
 
+static int muovi_giocatore(struct Giocatore *giocatore) {
 
-void gioca(void) {
-   
-    int partita_in_corso = 1;
-    if (!gioco_impostato) {
-        printf("Il gioco non e' stato impostato: scegli prima l'opzione 1.\n");
-        return;
-    }
-    int array_indici[numero_giocatori];
-
-    //inizializzazione della posizione dei giocatori al primo livello nella cella 0 0 
-    for (int i = 0; i < numero_giocatori; i++) {
-        if (giocatori[i] != NULL) {
-            giocatori[i]->livello = primo_livello;
-            giocatori[i]->riga = 0;
-            giocatori[i]->colonna = 0;
-        }
+    if (giocatore == NULL || giocatore->livello == NULL) {
+        return 0;
     }
 
-    do {
-        int numero_attivi = 0;
+    separatore();
+    printf("                 POSIZIONE ATTUALE\n");
+    separatore();
 
-        // Costruzione dell'array degli indici
-        for (int i = 0; i < numero_giocatori; i++) {
-            if (giocatori[i] != NULL) {
-                array_indici[numero_attivi] = i;
-                numero_attivi++;
+    int numero_livello = 1;
+    struct Livello *livello_corrente = primo_livello;
+
+    while (livello_corrente != NULL && livello_corrente != giocatore->livello) {
+        livello_corrente = livello_corrente->sotto;
+        numero_livello++;
+    }
+
+    printf("Livello: %d\n", numero_livello);
+    printf("Tipo livello: %s\n",
+           nomi_livelli[giocatore->livello->tipo]);
+
+    printf("Riga: %d\n", giocatore->riga + 1);
+    printf("Colonna: %d\n", giocatore->colonna + 1);
+    printf("\n\n");
+    printf("Legenda: . corridoio, # muro, V varco, S scala, F frammento, U uscita, Entita': R sorridente, G segugio, P festaiolo, C custode (si trova sopra la cella uscita)\n");
+    stampa_livello(giocatore->livello);
+
+    separatore();
+
+    printf("\n--- MOVIMENTO ---\n");
+    printf("[1] Nord\n");
+    printf("[2] Sud\n");
+    printf("[3] Est\n");
+    printf("[4] Ovest\n");
+
+    int direzione = leggi_intero("Seleziona la direzione: ", 1, 4);
+
+    if (direzione == -1) {
+        printf("Lettura interrotta.\n");
+        return 0;
+    }
+
+    int nuova_riga = giocatore->riga;
+    int nuova_colonna = giocatore->colonna;
+
+    switch (direzione) {
+        case 1:
+            nuova_riga = (giocatore->riga - 1 + RIGHE) % RIGHE;
+            break;
+
+        case 2:
+            nuova_riga = (giocatore->riga + 1) % RIGHE;
+            break;
+
+        case 3:
+            nuova_colonna = (giocatore->colonna + 1) % COLONNE;
+            break;
+
+        case 4:
+            nuova_colonna = (giocatore->colonna - 1 + COLONNE) % COLONNE;
+            break;
+    }
+
+    struct Cella *cella_destinazione =
+        &giocatore->livello->griglia[nuova_riga][nuova_colonna];
+
+    if (cella_destinazione->tipo == muro) {
+        printf("Non puoi attraversare un muro!\n");
+        return 0;
+    }
+
+    if (cella_destinazione->tipo == uscita) {
+
+        int frammenti_raccolti = 0;
+
+        for (int i = 0; i < 3; i++) {
+            if (giocatore->frammenti[i] != NULL) {
+                frammenti_raccolti++;
             }
         }
 
-        // Verifica che ci siano giocatori attivi
-        if (numero_attivi == 0) {
-            partita_in_corso = 0;
-            break;
+        if (frammenti_raccolti < 3) {
+            printf("Non puoi raggiungere l'uscita: ti mancano dei frammenti!\n");
+            return 0;
         }
+    }
 
-        // Mescolamento dell'ordine dei turni
-        mescola_indici(array_indici, numero_attivi);
+    giocatore->riga = nuova_riga;
+    giocatore->colonna = nuova_colonna;
 
-        // Turno dei giocatori attivi
-        for (int i = 0; i < numero_attivi; i++) {
-            int indice_giocatore = array_indici[i];
-            turno_giocatore(indice_giocatore);
-        }
+    printf("%s si e' mosso a (%d, %d).\n",
+           giocatore->nome, nuova_riga + 1, nuova_colonna + 1);
 
-        if(giocatori[0] == NULL && giocatori[1] == NULL && giocatori[2] == NULL && giocatori[3] == NULL){
-            partita_in_corso = 0;
-        }else{
-            //dopo che i giocatori hanno fatto il loro turno, muovo le entita andando incontro ai giocatori
-            //dopo pero aver controllato che ci siano ancora giocatori in gioco
-            muovi_entita();
-        }
-        
-
-    } while (partita_in_corso);
+    return 1;
 }
 
 
@@ -1551,6 +1591,79 @@ static void mescola_indici(int indici[], int numero_attivi) {
 }
 
 
+void gioca(void) {
+    if (!gioco_impostato) {
+        separatore();
+        printf("Il gioco non e' stato impostato: scegli prima l'opzione 1.\n");
+        return;
+    }
+
+    int partita_in_corso = 1;
+    int numero_round = 1;
+    int array_indici[numero_giocatori];
+
+    for (int i = 0; i < numero_giocatori; i++) {
+        if (giocatori[i] != NULL) {
+            giocatori[i]->livello = primo_livello;
+            giocatori[i]->riga = 0;
+            giocatori[i]->colonna = 0;
+        }
+    }
+
+    while (partita_in_corso) {
+        int numero_attivi = 0;
+
+        separatore();
+        printf("                    ROUND %d\n", numero_round);
+        separatore();
+
+        for (int i = 0; i < numero_giocatori; i++) {
+            if (giocatori[i] != NULL) {
+                array_indici[numero_attivi++] = i;
+            }
+        }
+
+        if (numero_attivi == 0) {
+            break;
+        }
+
+        mescola_indici(array_indici, numero_attivi);
+
+        for (int i = 0; i < numero_attivi; i++) {
+            int indice_giocatore = array_indici[i];
+
+            if (giocatori[indice_giocatore] == NULL) {
+                continue;
+            }
+
+            separatore();
+            printf("                 TURNO DI %s\n",
+                   giocatori[indice_giocatore]->nome);
+            separatore();
+
+            turno_giocatore(indice_giocatore);
+        }
+
+        int giocatori_rimasti = 0;
+        for (int i = 0; i < numero_giocatori; i++) {
+            if (giocatori[i] != NULL) {
+                giocatori_rimasti++;
+            }
+        }
+
+        separatore();
+        printf("                 FINE ROUND %d\n", numero_round);
+        separatore();
+
+        if (giocatori_rimasti == 0) {
+            partita_in_corso = 0;
+        } else {
+            muovi_entita();
+            numero_round++;
+        }
+    }
+}
+
 static void turno_giocatore(int indice_giocatore) {
     if (giocatori[indice_giocatore] == NULL) {
         return;
@@ -1613,10 +1726,7 @@ static void turno_giocatore(int indice_giocatore) {
                 }
                 break;
             case 4:
-                    movimento_effettuato = sprofonda(giocatore);
-                    if(movimento_effettuato == 0){
-                        printf("Non puoi sprofondare: non ci sono livelli sottostanti.\n");
-                    }
+                movimento_effettuato = sprofonda(giocatore);
                 break;
             case 5:
                 printf("hai passato il turno.\n");
@@ -1625,81 +1735,10 @@ static void turno_giocatore(int indice_giocatore) {
                 break;
             case 7:
                 break;
-        }
+        } 
     }
 }
 
-
-
-static int muovi_giocatore(struct Giocatore *giocatore) {
-    if (giocatore == NULL || giocatore->livello == NULL) {
-        return 0;
-    }
-
-    printf("\n--- MOVIMENTO ---\n");
-    printf("[1] Nord\n");
-    printf("[2] Sud\n");
-    printf("[3] Est\n");
-    printf("[4] Ovest\n");
-
-    int direzione = leggi_intero("Seleziona la direzione: ", 1,4);
-
-    if (direzione < 1 || direzione > 4) {
-        printf("Direzione non valida.\n");
-        return 0;
-    }
-
-    int nuova_riga = giocatore->riga;
-    int nuova_colonna = giocatore->colonna;
-
-    switch (direzione) {
-        case 1:
-            nuova_riga = (giocatore->riga - 1 + RIGHE) % RIGHE;
-            break;
-
-        case 2:
-            nuova_riga = (giocatore->riga + 1) % RIGHE;
-            break;
-
-        case 3:
-            nuova_colonna = (giocatore->colonna + 1) % COLONNE;
-            break;
-
-        case 4:
-            nuova_colonna = (giocatore->colonna - 1 + COLONNE) % COLONNE;
-            break;
-    }
-
-    struct Cella *cella_destinazione = &giocatore->livello->griglia[nuova_riga][nuova_colonna];
-
-    if (cella_destinazione->tipo == muro) {
-        printf("Non puoi attraversare un muro!\n");
-        return 0;
-    }
-
-    if (cella_destinazione->tipo == uscita) {
-        int frammenti_raccolti = 0;
-
-        for (int i = 0; i < 3; i++) {
-            if (giocatore->frammenti[i] != NULL) {
-                frammenti_raccolti++;
-            }
-        }
-
-        if (frammenti_raccolti < 3) {
-            printf("Non puoi raggiungere l'uscita: ti mancano dei frammenti!\n");
-            return 0;
-        }
-    }
-
-    giocatore->riga = nuova_riga;
-    giocatore->colonna = nuova_colonna;
-
-    printf("%s si e' mosso a (%d, %d).\n",
-           giocatore->nome, nuova_riga, nuova_colonna);
-
-    return 1;
-}
 
 
 static int menu_azioni(void) {
@@ -1895,10 +1934,6 @@ static int attraversa_varco(struct Giocatore *giocatore) {
         return 0;
     }
 
-    // Cerco una cella libera nel livello successivo
-    int nuova_riga;
-    int nuova_colonna;
-
     struct Cella *destinazione =
         trova_cella_libera(successivo, 0);
 
@@ -1984,12 +2019,13 @@ static int sprofonda(struct Giocatore *giocatore){
     int numero =tira_dado(20);
     
     if(numero < giocatore->fortuna/2){
-        printf("Hai sprofondato con successo!\n");
         struct Cella *destinazione = trova_cella_libera(sottostante, 0);
         if(destinazione == NULL){
             printf("Non è disponibile una destinazione valida!\n");
             return 0;
         }
+
+        printf("Hai sprofondato con successo!\n");
 
         int nuova_riga;
         int nuova_colonna;
