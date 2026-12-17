@@ -88,6 +88,8 @@ static void muovi_entita(void);
 static int sposta_entita_un_passo(struct Livello *livello,int *riga, int *colonna);
 static int attraversa_varco(struct Giocatore *giocatore);
 static int risali_scala(struct Giocatore *giocatore);
+static int sprofonda(struct Giocatore *giocatore);
+
 
 void imposta_gioco(void) {
 
@@ -248,12 +250,13 @@ void imposta_gioco(void) {
 
 
 void gioca(void) {
-    int array_indici[numero_giocatori];
+   
     int partita_in_corso = 1;
     if (!gioco_impostato) {
         printf("Il gioco non e' stato impostato: scegli prima l'opzione 1.\n");
         return;
     }
+    int array_indici[numero_giocatori];
 
     //inizializzazione della posizione dei giocatori al primo livello nella cella 0 0 
     for (int i = 0; i < numero_giocatori; i++) {
