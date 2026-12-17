@@ -86,7 +86,8 @@ static int menu_azioni(void);
 static int muovi_giocatore(struct Giocatore *giocatore);  
 static void muovi_entita(void);
 static int sposta_entita_un_passo(struct Livello *livello,int *riga, int *colonna);
-
+static int attraversa_varco(struct Giocatore *giocatore);
+static int risali_scala(struct Giocatore *giocatore);
 
 void imposta_gioco(void) {
 
@@ -291,6 +292,10 @@ void gioca(void) {
 
         if(giocatori[0] == NULL && giocatori[1] == NULL && giocatori[2] == NULL && giocatori[3] == NULL){
             partita_in_corso = 0;
+        }else{
+            //dopo che i giocatori hanno fatto il loro turno, muovo le entita andando incontro ai giocatori
+            //dopo pero aver controllato che ci siano ancora giocatori in gioco
+            muovi_entita();
         }
         
 
@@ -1595,10 +1600,20 @@ static void turno_giocatore(int indice_giocatore) {
                 }
                 break;
             case 2:
+                if(movimento_effettuato == 0){
+                    movimento_effettuato = attraversa_varco(giocatore);
+                }
                 break;
             case 3:
+                if(movimento_effettuato == 0){
+                    movimento_effettuato = risali_scala(giocatore);
+                }
                 break;
             case 4:
+                    movimento_effettuato = sprofonda(giocatore);
+                    if(movimento_effettuato == 0){
+                        printf("Non puoi sprofondare: non ci sono livelli sottostanti.\n");
+                    }
                 break;
             case 5:
                 printf("hai passato il turno.\n");
@@ -1843,12 +1858,169 @@ static void muovi_entita(void) {
 
             for (int p = 0; p < passi; p++) {
 
-                sposta_entita_un_passo(
-                    corrente, &riga, &colonna
-                );
+                if(!sposta_entita_un_passo(corrente, &riga, &colonna)){
+                    break;
+                }
             }
         }
 
         corrente = corrente->sotto;
+    }
+}
+
+static int attraversa_varco(struct Giocatore *giocatore) {
+
+    if (giocatore == NULL || giocatore->livello == NULL) {
+        return 0;
+    }
+
+    struct Livello *corrente = giocatore->livello;
+
+    // Verifico che il giocatore si trovi su un varco
+    struct Cella *cella_corrente = &corrente->griglia[giocatore->riga][giocatore->colonna];
+
+    if (cella_corrente->tipo != varco) {
+        printf("Non ti trovi su un varco!\n");
+        return 0;
+    }
+
+    // Verifico che esista un livello sottostante
+    struct Livello *successivo = corrente->sotto;
+
+    if (successivo == NULL) {
+        printf("Non esiste un livello sottostante!\n");
+        return 0;
+    }
+
+    // Cerco una cella libera nel livello successivo
+    int nuova_riga;
+    int nuova_colonna;
+
+    struct Cella *destinazione =
+        trova_cella_libera(successivo, 0);
+
+    if (destinazione == NULL) {
+        printf("Non è disponibile una destinazione valida!\n");
+        return 0;
+    }
+
+    // Aggiorno la posizione del giocatore
+    giocatore->livello = successivo;
+    
+    for(int i = 0; i < RIGHE; i++) {
+        for (int j = 0; j < COLONNE; j++) {
+            if (&successivo->griglia[i][j] == destinazione) {
+                giocatore->riga = i;
+                giocatore->colonna = j;
+                break;
+            }
+        }
+    }
+
+    printf("%s ha attraversato il varco e si trova ora nel livello %d.\n",
+           giocatore->nome, giocatore->livello->tipo);
+
+    return 1;
+}
+
+static int risali_scala(struct Giocatore *giocatore){
+    if(giocatore == NULL || giocatore->livello == NULL){
+        return 0;
+    }
+
+    struct Livello *corrente = giocatore->livello;
+    struct Livello *precedente = corrente->sopra;
+    if(precedente == NULL){
+        printf("Non esiste un livello precedente!\n");
+        return 0;
+    }
+    struct Cella *cella_corrente = &corrente->griglia[giocatore->riga][giocatore->colonna];
+
+    if(cella_corrente->tipo != scala){
+        printf("Non ti trovi su una scala!\n");
+        return 0;
+    }
+
+    int nuova_riga;
+    int nuova_colonna;
+
+    struct Cella *destinazione = trova_cella_libera(precedente, 0);
+    if(destinazione == NULL){
+        printf("Non è disponibile una destinazione valida!\n");
+        return 0;
+    }   
+
+    for(int i = 0; i < RIGHE; i++){
+        for(int j = 0; j < COLONNE; j++){
+            if(&precedente->griglia[i][j] == destinazione){
+                nuova_riga = i;
+                nuova_colonna = j;
+                break;
+            }
+        }
+    }
+
+    giocatore->livello = precedente;
+    giocatore->riga = nuova_riga;
+    giocatore->colonna = nuova_colonna;
+    return 1;
+}
+
+static int sprofonda(struct Giocatore *giocatore){
+    if(giocatore == NULL || giocatore->livello == NULL){
+        return 0;
+    }
+
+    struct Livello *corrente = giocatore->livello;
+    struct Livello *sottostante = corrente->sotto;
+    if(sottostante == NULL){
+        printf("Non esiste un livello sottostante!\n");
+        return 0;
+    }
+
+    int numero =tira_dado(20);
+    
+    if(numero < giocatore->fortuna/2){
+        printf("Hai sprofondato con successo!\n");
+        struct Cella *destinazione = trova_cella_libera(sottostante, 0);
+        if(destinazione == NULL){
+            printf("Non è disponibile una destinazione valida!\n");
+            return 0;
+        }
+
+        int nuova_riga;
+        int nuova_colonna;
+
+        for(int i = 0; i < RIGHE; i++){
+            for(int j = 0; j < COLONNE; j++){
+                if(&sottostante->griglia[i][j] == destinazione){
+                    nuova_riga = i;
+                    nuova_colonna = j;
+                    break;
+                }
+            }
+        }
+
+        giocatore->livello = sottostante;
+        giocatore->riga = nuova_riga;
+        giocatore->colonna = nuova_colonna;
+
+        return 1;
+    } else {
+        printf("Non sei riuscito a sprofondare.\n");
+        giocatore->sanita_mentale -= 15;
+        if(giocatore->sanita_mentale <= 0){
+            giocatore->sanita_mentale = 0;
+            for(int i = 0; i < numero_giocatori; i++){
+                if(giocatori[i] == giocatore){
+                    printf("%s ha perso la sanita' mentale ed e' stato eliminato!\n", giocatore->nome);
+                    free(giocatore);
+                    giocatori[i] = NULL;
+                    break;
+                }
+            }
+        }
+
+        return 1;
     }
 }
