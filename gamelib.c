@@ -79,7 +79,7 @@ static void modifica_oggetto_cella(struct Cella *cella);
 static const char *toStringTipoCella(enum Tipo_cella tipo);
 static const char *toStringTipoEntita(enum Tipo_entita entita);
 static const char *toStringTipoOggetto(enum Tipo_oggetto oggetto);
-static void stampa_livello(struct Livello *livello);
+static void stampa_livello(struct Livello *livello,int numero_livello);
 static void mescola_indici(int indici[], int numero_gicatori_attivi); // allora questa funzione serve a mescolare i giocatori per facilitare la gestione dei turni dei giocatori
 static void turno_giocatore(int indice_giocatore);
 static int menu_azioni(void);
@@ -251,234 +251,7 @@ void imposta_gioco(void) {
 }
 
 
-static int muovi_giocatore(struct Giocatore *giocatore) {
 
-    if (giocatore == NULL || giocatore->livello == NULL) {
-        return 0;
-    }
-
-    separatore();
-    printf("                 POSIZIONE ATTUALE\n");
-    separatore();
-
-    int numero_livello = 1;
-    struct Livello *livello_corrente = primo_livello;
-
-    while (livello_corrente != NULL && livello_corrente != giocatore->livello) {
-        livello_corrente = livello_corrente->sotto;
-        numero_livello++;
-    }
-
-    printf("Livello: %d\n", numero_livello);
-    printf("Tipo livello: %s\n",
-           nomi_livelli[giocatore->livello->tipo]);
-
-    printf("Riga: %d\n", giocatore->riga + 1);
-    printf("Colonna: %d\n", giocatore->colonna + 1);
-    printf("\n\n");
-    printf("Legenda: . corridoio, # muro, V varco, S scala, F frammento, U uscita, Entita': R sorridente, G segugio, P festaiolo, C custode (si trova sopra la cella uscita)\n");
-    stampa_livello(giocatore->livello);
-
-    separatore();
-
-    printf("\n--- MOVIMENTO ---\n");
-    printf("[1] Nord\n");
-    printf("[2] Sud\n");
-    printf("[3] Est\n");
-    printf("[4] Ovest\n");
-
-    int direzione = leggi_intero("Seleziona la direzione: ", 1, 4);
-
-    if (direzione == -1) {
-        printf("Lettura interrotta.\n");
-        return 0;
-    }
-
-    int nuova_riga = giocatore->riga;
-    int nuova_colonna = giocatore->colonna;
-
-    switch (direzione) {
-        case 1:
-            nuova_riga = (giocatore->riga - 1 + RIGHE) % RIGHE;
-            break;
-
-        case 2:
-            nuova_riga = (giocatore->riga + 1) % RIGHE;
-            break;
-
-        case 3:
-            nuova_colonna = (giocatore->colonna + 1) % COLONNE;
-            break;
-
-        case 4:
-            nuova_colonna = (giocatore->colonna - 1 + COLONNE) % COLONNE;
-            break;
-    }
-
-    struct Cella *cella_destinazione =
-        &giocatore->livello->griglia[nuova_riga][nuova_colonna];
-
-    if (cella_destinazione->tipo == muro) {
-        printf("Non puoi attraversare un muro!\n");
-        return 0;
-    }
-
-    if (cella_destinazione->tipo == uscita) {
-
-        int frammenti_raccolti = 0;
-
-        for (int i = 0; i < 3; i++) {
-            if (giocatore->frammenti[i] != NULL) {
-                frammenti_raccolti++;
-            }
-        }
-
-        if (frammenti_raccolti < 3) {
-            printf("Non puoi raggiungere l'uscita: ti mancano dei frammenti!\n");
-            return 0;
-        }
-    }
-
-    giocatore->riga = nuova_riga;
-    giocatore->colonna = nuova_colonna;
-
-    printf("%s si e' mosso a (%d, %d).\n",
-           giocatore->nome, nuova_riga + 1, nuova_colonna + 1);
-
-    return 1;
-}
-
-
-void termina_gioco(void) {
-
-}
-
-
-void crediti(void) {
-    
-}
-
-
-/* Stampa una linea separatrice per migliorare la leggibilità tra le schermate */
-static void separatore(void) {
-    printf("\n--------------------------------------------------\n");
-}
-
-
-/* Scarta i caratteri rimanenti nel buffer fino alla fine della riga */
-static void svuota_buffer(void) {
-
-    int c;
-
-    while ((c = getchar()) != '\n' && c != EOF) {
-        /* Legge e scarta il carattere */
-    }
-}
-
-
-/* Legge un intero e verifica che rientri nell'intervallo indicato.
-- Centralizza la lettura e la validazione degli input numerici.
- */
-static int leggi_intero(const char *messaggio, int min, int max) {
-
-    char input[100];
-    char *fine;
-    long valore;
-
-    while (1) {
-
-        printf("%s", messaggio);
-
-        if (fgets(input, sizeof(input), stdin) == NULL) {
-            return -1;
-        }
-
-        /* Verifica se la riga supera la capacità del buffer */
-        if (strchr(input, '\n') == NULL && !feof(stdin)) {
-
-            svuota_buffer();
-
-            printf("Input troppo lungo.\n");
-            continue;
-        }
-
-        errno = 0;
-        valore = strtol(input, &fine, 10);
-
-        /* Ignora gli spazi presenti dopo il numero */
-        while (isspace((unsigned char)*fine)) {
-            fine++;
-        }
-
-        if (fine == input || *fine != '\0' ||
-            errno == ERANGE || valore < min || valore > max) {
-
-            printf("Inserimento non valido. Inserisci un numero tra %d e %d.\n",
-                   min, max);
-            continue;
-        }
-
-        return (int)valore;
-    }
-}
-
-
-/* Genera un numero casuale compreso tra min e max */
-static int numero_casuale(int min, int max) {
-
-    if (min > max) {
-        return -1;
-    }
-
-    return rand() % (max - min + 1) + min;
-}
-
-
-/* Simula il lancio di un dado con il numero di facce indicato */
-static int tira_dado(int facce) {
-
-    if (facce <= 0) {
-        return -1;
-    }
-
-    return numero_casuale(1, facce);
-}
-
-
-/* Genera un evento in base alla probabilità indicata */
-static int evento(int percentuale) {
-
-    if (percentuale < 0 || percentuale > 100) {
-        return -1;
-    }
-
-    return numero_casuale(1, 100) <= percentuale ? 1 : 0;
-}
-
-
-/* Limita un valore all'intervallo [min, max] */
-static int limita(int valore, int min, int max) {
-
-    if (valore < min) {
-        return min;
-    } else if (valore > max) {
-        return max;
-    } else {
-        return valore;
-    }
-}
-
-
-/* Libera la memoria allocata per i giocatori */
-static void libera_giocatori(void) {
-
-    for (int i = 0; i < 4; i++) {
-        free(giocatori[i]);
-        giocatori[i] = NULL;
-    }
-
-    numero_giocatori = 0;
-}
 
 /* Crea un livello del tipo indicato e inizializza la relativa griglia */
 static struct Livello *crea_livello(enum Tipo_livello tipo){
@@ -967,7 +740,7 @@ static void stampa_mappa(void){
     }
 
     struct Livello *corrente = primo_livello;
-    int posizione = 0;
+    int posizione = 1;
 
     printf("Mappa dei livelli:\n\n");
 
@@ -1204,13 +977,13 @@ static void menu_modifica_cella(struct Cella *cella){
     }while(fine == 0);
 }
 
-static void stampa_livello(struct Livello *livello){
+static void stampa_livello(struct Livello *livello,int numero_livello){
     if(livello == NULL){
         printf("Livello non valido.\n");
         return;
     }
 
-    printf("\nLivello: %d\n\n", livello->tipo);
+    printf("\nLivello: %d\n\n", numero_livello);
 
     printf("   ");
 
@@ -1257,7 +1030,7 @@ static void modifica_cella(void){
         corrente = corrente->sotto;
     }
 
-    stampa_livello(corrente);
+    stampa_livello(corrente, livello+1);
 
     int riga = leggi_intero("Inserisci la riga: ", 0, RIGHE - 1);
 
@@ -1569,7 +1342,7 @@ static void menu_game_master(void){
                 }
                 struct Livello *corrente = primo_livello;
                 for(int i = 0; i < livello; i++){corrente = corrente->sotto;}
-                stampa_livello(corrente);
+                stampa_livello(corrente,livello+1);
                 break;
             case 7:
                 gioco_impostato= chiudi_mappa();
@@ -1665,6 +1438,11 @@ void gioca(void) {
             numero_round++;
         }
     }
+
+    libera_giocatori();
+    libera_lista(&primo_livello);
+    gioco_impostato = 0;
+    printf("\nLa partita e' terminata.\n");
 }
 
 static void turno_giocatore(int indice_giocatore) {
@@ -2086,21 +1864,21 @@ static int raccogli_oggetto(struct Giocatore *giocatore){
         return 0;
     }
 
-    int controllo_disponibilita_inventario = verifica_slot_zaino_liberi (giocatore);
-    if(controllo_disponibilita_inventario == -1){
-        printf("Errore nella verifica dello slot del zaino.\n");
+    if(cella_corrente.entita != nessuna_entita){
+        printf("Non puoi raccogliere l'oggetto mentre c'è un'entità nella cella.\n");
         return 0;
-    }
-    if(controllo_disponibilita_inventario == 0){
-        printf("Non c'è spazio sufficiente nel tuo zaino per raccogliere questo oggetto.\n");
-        return 0;
-    }else{
-        giocatore->zaino[controllo_disponibilita_inventario] = cella_corrente.oggetto;
-        giocatore->livello->griglia[giocatore->riga][giocatore->colonna].oggetto = nessun_oggetto;
-        printf("Hai raccolto l'oggetto: %s.\n", toStringTipoOggetto(giocatore->zaino[controllo_disponibilita_inventario]));
-        return 1;
     }
 
+    int slot_libero = verifica_slot_zaino_liberi(giocatore);
+    if(slot_libero == -1){
+        printf("Non c'è spazio sufficiente nel tuo zaino per raccogliere questo oggetto.\n");
+        return 0;
+    }
+
+    giocatore->zaino[slot_libero] = cella_corrente.oggetto;
+    giocatore->livello->griglia[giocatore->riga][giocatore->colonna].oggetto = nessun_oggetto;
+    printf("Hai raccolto l'oggetto: %s.\n", toStringTipoOggetto(giocatore->zaino[slot_libero]));
+    return 1;
 }
 
 static int verifica_slot_zaino_liberi(struct Giocatore *giocatore){
@@ -2108,17 +1886,13 @@ static int verifica_slot_zaino_liberi(struct Giocatore *giocatore){
         return -1;
     }
 
-    int slot_liberi = 0;
-
     for(int i = 0; i < 3; i++){
-        if((giocatore)->zaino[i] == nessun_oggetto){
-            //se trovo uno slot libero, lo salvo e esco dal ciclo cosi lo associerò allo slot dell'array zaino del giocatore
-            slot_liberi=i;
-            break;
+        if(giocatore->zaino[i] == nessun_oggetto){
+            return i;
         }
     }
 
-    return slot_liberi;
+    return -1;
 }
 
 static void mostra_zaino(struct Giocatore *giocatore){
@@ -2137,3 +1911,196 @@ static void mostra_zaino(struct Giocatore *giocatore){
 
     printf("╚══════════════════════════════════════╝\n");
 }
+
+/* Mostra la posizione corrente e gestisce uno spostamento del giocatore. */
+static int muovi_giocatore(struct Giocatore *giocatore) {
+    if (giocatore == NULL || giocatore->livello == NULL) {
+        return 0;
+    }
+
+    separatore();
+    printf("                 POSIZIONE ATTUALE\n");
+    separatore();
+
+    int numero_livello = 1;
+    struct Livello *corrente = primo_livello;
+    while (corrente != NULL && corrente != giocatore->livello) {
+        corrente = corrente->sotto;
+        numero_livello++;
+    }
+
+    if (corrente == NULL) {
+        printf("Errore: il livello del giocatore non appartiene alla mappa.\n");
+        return 0;
+    }
+
+    printf("Tipo livello: %s\n", nomi_livelli[giocatore->livello->tipo]);
+    printf("Riga: %d\n", giocatore->riga + 1);
+    printf("Colonna: %d\n", giocatore->colonna + 1);
+    stampa_livello(giocatore->livello, numero_livello);
+
+    printf("\n--- MOVIMENTO ---\n");
+    printf("[1] Nord\n[2] Sud\n[3] Est\n[4] Ovest\n");
+
+    int direzione = leggi_intero("Seleziona la direzione: ", 1, 4);
+    if (direzione == -1) {
+        printf("Lettura interrotta.\n");
+        return 0;
+    }
+
+    int nuova_riga = giocatore->riga;
+    int nuova_colonna = giocatore->colonna;
+
+    switch (direzione) {
+        case 1:
+            nuova_riga = (giocatore->riga - 1 + RIGHE) % RIGHE;
+            break;
+        case 2:
+            nuova_riga = (giocatore->riga + 1) % RIGHE;
+            break;
+        case 3:
+            nuova_colonna = (giocatore->colonna + 1) % COLONNE;
+            break;
+        case 4:
+            nuova_colonna = (giocatore->colonna - 1 + COLONNE) % COLONNE;
+            break;
+    }
+
+    struct Cella *destinazione = &giocatore->livello->griglia[nuova_riga][nuova_colonna];
+    if (destinazione->tipo == muro) {
+        printf("Non puoi attraversare un muro!\n");
+        return 0;
+    }
+
+    if (destinazione->tipo == uscita) {
+        int frammenti_raccolti = 0;
+        for (int i = 0; i < 3; i++) {
+            if (giocatore->frammenti[i] != NULL) {
+                frammenti_raccolti++;
+            }
+        }
+        if (frammenti_raccolti < 3) {
+            printf("Non puoi raggiungere l'uscita: ti mancano dei frammenti!\n");
+            return 0;
+        }
+    }
+
+    giocatore->riga = nuova_riga;
+    giocatore->colonna = nuova_colonna;
+    printf("%s si e' mosso a (%d, %d).\n", giocatore->nome,
+           nuova_riga + 1, nuova_colonna + 1);
+    return 1;
+}
+
+/* Separa visivamente le schermate del programma. */
+static void separatore(void) {
+    printf("\n--------------------------------------------------\n");
+}
+
+/* Svuota stdin fino al termine della riga. */
+static void svuota_buffer(void) {
+    int carattere;
+    while ((carattere = getchar()) != '\n' && carattere != EOF) {
+        /* Scarto i caratteri residui. */
+    }
+}
+
+/* Legge un intero valido nell'intervallo richiesto; -1 indica EOF. */
+static int leggi_intero(const char *messaggio, int min, int max) {
+    char input[100];
+
+    while (1) {
+        printf("%s", messaggio);
+        if (fgets(input, sizeof(input), stdin) == NULL) {
+            return -1;
+        }
+
+        if (strchr(input, '\n') == NULL && !feof(stdin)) {
+            svuota_buffer();
+            printf("Input troppo lungo.\n");
+            continue;
+        }
+
+        errno = 0;
+        char *fine;
+        long valore = strtol(input, &fine, 10);
+        while (isspace((unsigned char)*fine)) {
+            fine++;
+        }
+
+        if (fine == input || *fine != '\0' || errno == ERANGE ||
+            valore < min || valore > max) {
+            printf("Inserimento non valido. Inserisci un numero tra %d e %d.\n",
+                   min, max);
+            continue;
+        }
+
+        return (int)valore;
+    }
+}
+
+/* Restituisce un intero casuale nell'intervallo inclusivo [min, max]. */
+static int numero_casuale(int min, int max) {
+    if (min > max) {
+        return -1;
+    }
+    return rand() % (max - min + 1) + min;
+}
+
+/* Simula il lancio di un dado con il numero di facce specificato. */
+static int tira_dado(int facce) {
+    if (facce <= 0) {
+        return -1;
+    }
+    return numero_casuale(1, facce);
+}
+
+/* Estrae un evento con probabilità percentuale indicata. */
+static int evento(int percentuale) {
+    if (percentuale < 0 || percentuale > 100) {
+        return -1;
+    }
+    return numero_casuale(1, 100) <= percentuale ? 1 : 0;
+}
+
+/* Riporta il valore nell'intervallo inclusivo [min, max]. */
+static int limita(int valore, int min, int max) {
+    if (min > max) {
+        return valore;
+    }
+    if (valore < min) {
+        return min;
+    }
+    if (valore > max) {
+        return max;
+    }
+    return valore;
+}
+
+/* Libera tutti i giocatori e azzera i relativi puntatori. */
+static void libera_giocatori(void) {
+    for (int i = 0; i < 4; i++) {
+        free(giocatori[i]);
+        giocatori[i] = NULL;
+    }
+    numero_giocatori = 0;
+}
+
+/* Termina la partita e rilascia tutta la memoria posseduta dal gioco. */
+void termina_gioco(void) {
+    libera_giocatori();
+    libera_lista(&primo_livello);
+    gioco_impostato = 0;
+    printf("\nGrazie per aver giocato a Sgabuzzini!\n");
+}
+
+/* Visualizza i crediti del progetto. */
+void crediti(void) {
+    separatore();
+    printf("                 CREDITI\n");
+    separatore();
+    printf("Sgabuzzini - Progetto di Programmazione Procedurale\n");
+    printf("Realizzato da Andrea Bucigno.\n");
+    separatore();
+}
+
