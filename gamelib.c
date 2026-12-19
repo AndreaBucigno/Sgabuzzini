@@ -92,6 +92,10 @@ static int sprofonda(struct Giocatore *giocatore);
 static int raccogli_oggetto(struct Giocatore *giocatore);
 static int verifica_slot_zaino_liberi(struct Giocatore *giocatore);
 static void mostra_zaino(struct Giocatore *giocatore);
+static char simbolo_oggetto(enum Tipo_oggetto oggetto);
+static void stampa_mappa_oggetti(struct Livello *livello);
+static int registra_frammento(struct Giocatore *giocatore);
+static int conta_frammenti(struct Giocatore *giocatore);
 
 
 void imposta_gioco(void) {
@@ -1051,6 +1055,56 @@ static void modifica_cella(void){
     menu_modifica_cella(cella);
 }
 
+
+/* Restituisce il simbolo corrispondente al tipo di oggetto */
+static char simbolo_oggetto(enum Tipo_oggetto oggetto) {
+    switch (oggetto) {
+        case nessun_oggetto: return '.';
+        case latte_di_mandorla: return 'L';
+        case torcia: return 'T';
+        case walkie_talkie: return 'W';
+        case mappa_stropicciata: return 'M';
+        default: return '?';
+    }
+}
+
+/* Stampa esclusivamente gli oggetti presenti in un livello */
+static void stampa_mappa_oggetti(struct Livello *livello) {
+    if (livello == NULL) {
+        printf("Livello non valido.\n");
+        return;
+    }
+
+    printf("\n");
+    printf("----------------------------------------\n");
+    printf("             MAPPA OGGETTI\n");
+    printf("----------------------------------------\n");
+
+    printf("Tipo livello: %s\n\n", nomi_livelli[livello->tipo]);
+
+    printf("   ");
+
+    for (int j = 0; j < COLONNE; j++) {
+        printf("%d  ", j);
+    }
+
+    printf("\n\n");
+
+    for (int i = 0; i < RIGHE; i++) {
+        printf("%d  ", i);
+
+        for (int j = 0; j < COLONNE; j++) {
+            printf("[%c]", simbolo_oggetto(livello->griglia[i][j].oggetto));
+        }
+
+        printf("\n\n");
+    }
+
+    printf("Legenda: L Latte di mandorla, T Torcia,\n");
+    printf("         W Walkie-talkie, M Mappa stropicciata\n");
+}
+
+
 /* Modifica il tipo della cella selezionata */
 
 static void modifica_tipo_cella(struct Cella *cella){
@@ -1522,6 +1576,9 @@ static void turno_giocatore(int indice_giocatore) {
             case 9:
                 mostra_zaino(giocatore);
                 break;
+            case 10:
+                stampa_mappa_oggetti(giocatore->livello);
+                break;
         } 
     }
 }
@@ -1543,9 +1600,10 @@ static int menu_azioni(void) {
     printf("║ [7] Mostra zona                      ║\n");
     printf("║ [8] raccogli oggetto                 ║\n");
     printf("║ [9] mostra zaino                     ║\n");
+    printf("║ [10] Mostra mappa oggetti            ║\n");
     printf("╚══════════════════════════════════════╝\n");
 
-    scelta = leggi_intero("Seleziona un'azione: ",1,9);
+    scelta = leggi_intero("Seleziona un'azione: ",1,10);
 
     return scelta;
 }
@@ -1935,9 +1993,10 @@ static int muovi_giocatore(struct Giocatore *giocatore) {
     }
 
     printf("Tipo livello: %s\n", nomi_livelli[giocatore->livello->tipo]);
-    printf("Riga: %d\n", giocatore->riga + 1);
-    printf("Colonna: %d\n", giocatore->colonna + 1);
+    printf("Riga: %d\n", giocatore->riga);
+    printf("Colonna: %d\n", giocatore->colonna);
     stampa_livello(giocatore->livello, numero_livello);
+    stampa_mappa_oggetti(giocatore->livello);
 
     printf("\n--- MOVIMENTO ---\n");
     printf("[1] Nord\n[2] Sud\n[3] Est\n[4] Ovest\n");
@@ -1973,13 +2032,7 @@ static int muovi_giocatore(struct Giocatore *giocatore) {
     }
 
     if (destinazione->tipo == uscita) {
-        int frammenti_raccolti = 0;
-        for (int i = 0; i < 3; i++) {
-            if (giocatore->frammenti[i] != NULL) {
-                frammenti_raccolti++;
-            }
-        }
-        if (frammenti_raccolti < 3) {
+        if (conta_frammenti(giocatore) < 3) {
             printf("Non puoi raggiungere l'uscita: ti mancano dei frammenti!\n");
             return 0;
         }
@@ -1987,9 +2040,61 @@ static int muovi_giocatore(struct Giocatore *giocatore) {
 
     giocatore->riga = nuova_riga;
     giocatore->colonna = nuova_colonna;
-    printf("%s si e' mosso a (%d, %d).\n", giocatore->nome,
-           nuova_riga + 1, nuova_colonna + 1);
+    printf("%s si e' mosso a (%d, %d).\n", giocatore->nome,nuova_riga , nuova_colonna);
+
+
+    /* Registra automaticamente il frammento, se presente nella cella raggiunta. */
+    registra_frammento(giocatore);
     return 1;
+}
+
+static int registra_frammento(struct Giocatore *giocatore) {
+    if (giocatore == NULL || giocatore->livello == NULL) {
+        return 0;
+    }
+
+    struct Cella *cella_corrente =
+        &giocatore->livello->griglia[giocatore->riga][giocatore->colonna];
+
+    if (cella_corrente->tipo != frammento) {
+        printf("Non ti trovi su una cella contenente un frammento.\n");
+        return 0;
+    }
+
+    for (int i = 0; i < 3; i++) {
+        if (giocatore->frammenti[i] == cella_corrente) {
+            printf("%s ha già registrato questo frammento.\n", giocatore->nome);
+            return 0;
+        }
+    }
+
+    for (int i = 0; i < 3; i++) {
+        if (giocatore->frammenti[i] == NULL) {
+            giocatore->frammenti[i] = cella_corrente;
+            printf("%s ha registrato un frammento!\n", giocatore->nome);
+            return 1;
+        }
+    }
+
+    printf("%s ha già registrato tutti e tre i frammenti.\n", giocatore->nome);
+    return 0;
+}
+
+
+static int conta_frammenti(struct Giocatore *giocatore) {
+    if (giocatore == NULL) {
+        return 0;
+    }
+
+    int contatore = 0;
+
+    for (int i = 0; i < 3; i++) {
+        if (giocatore->frammenti[i] != NULL) {
+            contatore++;
+        }
+    }
+
+    return contatore;
 }
 
 /* Separa visivamente le schermate del programma. */
