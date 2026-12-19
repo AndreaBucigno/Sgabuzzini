@@ -89,6 +89,9 @@ static int sposta_entita_un_passo(struct Livello *livello,int *riga, int *colonn
 static int attraversa_varco(struct Giocatore *giocatore);
 static int risali_scala(struct Giocatore *giocatore);
 static int sprofonda(struct Giocatore *giocatore);
+static int raccogli_oggetto(struct Giocatore *giocatore);
+static int verifica_slot_zaino_liberi(struct Giocatore *giocatore);
+static void mostra_zaino(struct Giocatore *giocatore);
 
 
 void imposta_gioco(void) {
@@ -1735,6 +1738,12 @@ static void turno_giocatore(int indice_giocatore) {
                 break;
             case 7:
                 break;
+            case 8:
+                raccogli_oggetto(giocatore);
+                break;
+            case 9:
+                mostra_zaino(giocatore);
+                break;
         } 
     }
 }
@@ -1754,9 +1763,11 @@ static int menu_azioni(void) {
     printf("║ [5] Passa il turno                   ║\n");
     printf("║ [6] Mostra giocatore                 ║\n");
     printf("║ [7] Mostra zona                      ║\n");
+    printf("║ [8] raccogli oggetto                 ║\n");
+    printf("║ [9] mostra zaino                     ║\n");
     printf("╚══════════════════════════════════════╝\n");
 
-    scelta = leggi_intero("Seleziona un'azione: ",1,7);
+    scelta = leggi_intero("Seleziona un'azione: ",1,9);
 
     return scelta;
 }
@@ -2062,4 +2073,67 @@ static int sprofonda(struct Giocatore *giocatore){
 
         return 1;
     }
+}
+
+static int raccogli_oggetto(struct Giocatore *giocatore){
+    if(giocatore == NULL || giocatore->livello == NULL){
+        return 0;
+    }
+
+    struct Cella cella_corrente = giocatore->livello->griglia[giocatore->riga][giocatore->colonna];
+    if(cella_corrente.oggetto == nessun_oggetto){
+        printf("Non c'è nessun oggetto da raccogliere in questa cella.\n");
+        return 0;
+    }
+
+    int controllo_disponibilita_inventario = verifica_slot_zaino_liberi (giocatore);
+    if(controllo_disponibilita_inventario == -1){
+        printf("Errore nella verifica dello slot del zaino.\n");
+        return 0;
+    }
+    if(controllo_disponibilita_inventario == 0){
+        printf("Non c'è spazio sufficiente nel tuo zaino per raccogliere questo oggetto.\n");
+        return 0;
+    }else{
+        giocatore->zaino[controllo_disponibilita_inventario] = cella_corrente.oggetto;
+        giocatore->livello->griglia[giocatore->riga][giocatore->colonna].oggetto = nessun_oggetto;
+        printf("Hai raccolto l'oggetto: %s.\n", toStringTipoOggetto(giocatore->zaino[controllo_disponibilita_inventario]));
+        return 1;
+    }
+
+}
+
+static int verifica_slot_zaino_liberi(struct Giocatore *giocatore){
+    if(giocatore == NULL){
+        return -1;
+    }
+
+    int slot_liberi = 0;
+
+    for(int i = 0; i < 3; i++){
+        if((giocatore)->zaino[i] == nessun_oggetto){
+            //se trovo uno slot libero, lo salvo e esco dal ciclo cosi lo associerò allo slot dell'array zaino del giocatore
+            slot_liberi=i;
+            break;
+        }
+    }
+
+    return slot_liberi;
+}
+
+static void mostra_zaino(struct Giocatore *giocatore){
+    if(giocatore == NULL){
+        printf("Errore: giocatore non valido.\n");
+        return;
+    }
+
+    printf("\n╔══════════════════════════════════════╗\n");
+    printf("║              ZAINO                   ║\n");
+    printf("╠══════════════════════════════════════╣\n");
+
+    for(int i = 0; i < 3; i++){
+        printf("║ Slot %d: %-25s║\n", i + 1, toStringTipoOggetto(giocatore->zaino[i]));
+    }
+
+    printf("╚══════════════════════════════════════╝\n");
 }
