@@ -30,6 +30,31 @@ static const char *nomi_livelli[7] = {
     "Fuggi fuggi"
 };
 
+static const char *nomi_celle[6] = {
+    "Corridoio",
+    "Muro",
+    "Varco",
+    "Scala",
+    "Frammento",
+    "Uscita"
+};
+
+static const char *nomi_entita[5] = {
+    "Nessuna",
+    "Sorridente",
+    "Segugio",
+    "Festaiolo",
+    "Custode"
+};
+
+static const char *nomi_oggetti[5] = {
+    "Nessuno",
+    "Latte di mandorla",
+    "Torcia",
+    "Walkie-talkie",
+    "Mappa stropicciata"
+};
+
 static int numero_giocatori = 0;
 static struct Giocatore *giocatori[4] = {NULL};
 static enum Difficolta difficolta;
@@ -96,6 +121,10 @@ static char simbolo_oggetto(enum Tipo_oggetto oggetto);
 static void stampa_mappa_oggetti(struct Livello *livello);
 static int registra_frammento(struct Giocatore *giocatore);
 static int conta_frammenti(struct Giocatore *giocatore);
+static void mostra_giocatore(struct Giocatore *giocatore);
+static void mostra_zona(struct Giocatore *giocatore);
+
+
 
 
 void imposta_gioco(void) {
@@ -1567,8 +1596,11 @@ static void turno_giocatore(int indice_giocatore) {
                 printf("hai passato il turno.\n");
                 return;
             case 6:
+                printf("Mostra informazioni sul giocatore.\n");
+                mostra_giocatore(giocatore);
                 break;
             case 7:
+                mostra_zona(giocatore);
                 break;
             case 8:
                 raccogli_oggetto(giocatore);
@@ -1598,8 +1630,8 @@ static int menu_azioni(void) {
     printf("║ [5] Passa il turno                   ║\n");
     printf("║ [6] Mostra giocatore                 ║\n");
     printf("║ [7] Mostra zona                      ║\n");
-    printf("║ [8] raccogli oggetto                 ║\n");
-    printf("║ [9] mostra zaino                     ║\n");
+    printf("║ [8] Raccogli oggetto                 ║\n");
+    printf("║ [9] Mostra zaino                     ║\n");
     printf("║ [10] Mostra mappa oggetti            ║\n");
     printf("╚══════════════════════════════════════╝\n");
 
@@ -1953,8 +1985,8 @@ static int verifica_slot_zaino_liberi(struct Giocatore *giocatore){
     return -1;
 }
 
-static void mostra_zaino(struct Giocatore *giocatore){
-    if(giocatore == NULL){
+static void mostra_zaino(struct Giocatore *giocatore) {
+    if (giocatore == NULL) {
         printf("Errore: giocatore non valido.\n");
         return;
     }
@@ -1963,8 +1995,9 @@ static void mostra_zaino(struct Giocatore *giocatore){
     printf("║              ZAINO                   ║\n");
     printf("╠══════════════════════════════════════╣\n");
 
-    for(int i = 0; i < 3; i++){
-        printf("║ Slot %d: %-25s║\n", i + 1, toStringTipoOggetto(giocatore->zaino[i]));
+    for (int i = 0; i < 3; i++) {
+        printf("║ Slot %d: %-26s║\n",
+               i + 1, toStringTipoOggetto(giocatore->zaino[i]));
     }
 
     printf("╚══════════════════════════════════════╝\n");
@@ -2044,7 +2077,9 @@ static int muovi_giocatore(struct Giocatore *giocatore) {
 
 
     /* Registra automaticamente il frammento, se presente nella cella raggiunta. */
-    registra_frammento(giocatore);
+    if(destinazione->tipo == frammento) {
+        registra_frammento(giocatore);
+    }
     return 1;
 }
 
@@ -2096,6 +2131,93 @@ static int conta_frammenti(struct Giocatore *giocatore) {
 
     return contatore;
 }
+
+static void mostra_giocatore(struct Giocatore *giocatore){
+    if(giocatore == NULL || giocatore->livello == NULL){
+        printf("Errore: giocatore non valido.\n");
+        return;
+    }
+
+    separatore();
+    printf("                 INFORMAZIONI GIOCATORE\n");
+    separatore();
+
+    printf("Nome: %s\n", giocatore->nome);
+    printf("Sanita' mentale: %d\n", giocatore->sanita_mentale);
+    printf("Fortuna: %d\n", giocatore->fortuna);
+    printf("Resistenza: %d\n", giocatore->resistenza);
+    printf("Livello corrente: %s\n", nomi_livelli[giocatore->livello->tipo]);
+    printf("Posizione: (%d, %d)\n", giocatore->riga, giocatore->colonna);
+
+    int frammenti_registrati = conta_frammenti(giocatore);
+    printf("Frammenti registrati: %d/3\n", frammenti_registrati);
+
+    separatore();
+    mostra_zaino(giocatore);
+}
+
+static void mostra_zona(struct Giocatore *giocatore){
+    if(giocatore == NULL || giocatore->livello == NULL){
+        printf("Errore: giocatore non valido.\n");
+        return;
+    }
+
+    int riga = giocatore->riga;
+    int colonna = giocatore->colonna;
+
+    separatore();
+    printf("                 INFORMAZIONI ZONA\n");
+    separatore();
+
+    if(giocatore->turni_torcia > 0){
+        // Torcia accesa: visualizzo un'area 5x5 attorno al giocatore.
+
+        for(int i = riga - 2; i <= riga + 2; i++){
+            for(int j = colonna - 2; j <= colonna + 2; j++){
+
+                // Gestione dei bordi della mappa toroidale.
+                int r = (i % RIGHE + RIGHE) % RIGHE;
+                int c = (j % COLONNE + COLONNE) % COLONNE;
+
+                struct Cella cella_corrente = giocatore->livello->griglia[r][c];
+
+                printf("%c ", simbolo_cella(&cella_corrente));
+            }
+
+            printf("\n");
+        }
+
+    } else {
+        // Torcia spenta: visualizzo un'area 3x3 attorno al giocatore.
+        printf("legenda: M = muro, V = varco, S = scala, F = frammento, C = custode, G = segugio, E = uscita, . = cella vuota\n\n");
+        for(int i = riga - 1; i <= riga + 1; i++){
+            for(int j = colonna - 1; j <= colonna + 1; j++){
+
+                // Gestione dei bordi della mappa toroidale.
+                int r = (i % RIGHE + RIGHE) % RIGHE;
+                int c = (j % COLONNE + COLONNE) % COLONNE;
+
+                struct Cella cella_corrente = giocatore->livello->griglia[r][c];
+
+                printf("%c ", simbolo_cella(&cella_corrente));
+            }
+
+            printf("\n");
+        }
+    }
+
+    // Informazioni sulla cella occupata dal giocatore.
+    struct Cella *cella_corrente = &giocatore->livello->griglia[riga][colonna];
+
+    printf("\nInformazioni sulla cella corrente:\n");
+    printf("Tipo cella: %s\n", nomi_celle[cella_corrente->tipo]);
+    printf("Entita': %s\n", nomi_entita[cella_corrente->entita]);
+    printf("Oggetto: %s\n", nomi_oggetti[cella_corrente->oggetto]);
+
+    separatore();
+
+}
+
 
 /* Separa visivamente le schermate del programma. */
 static void separatore(void) {
