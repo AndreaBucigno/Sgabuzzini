@@ -70,7 +70,6 @@ struct Giocatore{
     struct Cella *frammenti[3];
     int turni_torcia;
 };
-//NB per le prossime volte void funzione() non specifica esplicitamente che la funzione non riceve parametri. Scrivere void funzione(void) lo dichiara chiaramente.
 void imposta_gioco(void);
 void gioca(void);
 void termina_gioco(void);

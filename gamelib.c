@@ -117,8 +117,7 @@ static int sprofonda(struct Giocatore *giocatore);
 static int raccogli_oggetto(struct Giocatore *giocatore);
 static int verifica_slot_zaino_liberi(struct Giocatore *giocatore);
 static void mostra_zaino(struct Giocatore *giocatore);
-static char simbolo_oggetto(enum Tipo_oggetto oggetto);
-static void stampa_mappa_oggetti(struct Livello *livello);
+static void stampa_legenda_zona(void);
 static int registra_frammento(struct Giocatore *giocatore);
 static int conta_frammenti(struct Giocatore *giocatore);
 static void mostra_giocatore(struct Giocatore *giocatore);
@@ -773,7 +772,7 @@ static void stampa_mappa(void){
     }
 
     struct Livello *corrente = primo_livello;
-    int posizione = 1;
+    int posizione = 0;
 
     printf("Mappa dei livelli:\n\n");
 
@@ -1063,7 +1062,7 @@ static void modifica_cella(void){
         corrente = corrente->sotto;
     }
 
-    stampa_livello(corrente, livello+1);
+    stampa_livello(corrente, livello);
 
     int riga = leggi_intero("Inserisci la riga: ", 0, RIGHE - 1);
 
@@ -1082,55 +1081,6 @@ static void modifica_cella(void){
     struct Cella *cella = &corrente->griglia[riga][colonna];
 
     menu_modifica_cella(cella);
-}
-
-
-/* Restituisce il simbolo corrispondente al tipo di oggetto */
-static char simbolo_oggetto(enum Tipo_oggetto oggetto) {
-    switch (oggetto) {
-        case nessun_oggetto: return '.';
-        case latte_di_mandorla: return 'L';
-        case torcia: return 'T';
-        case walkie_talkie: return 'W';
-        case mappa_stropicciata: return 'M';
-        default: return '?';
-    }
-}
-
-/* Stampa esclusivamente gli oggetti presenti in un livello */
-static void stampa_mappa_oggetti(struct Livello *livello) {
-    if (livello == NULL) {
-        printf("Livello non valido.\n");
-        return;
-    }
-
-    printf("\n");
-    printf("----------------------------------------\n");
-    printf("             MAPPA OGGETTI\n");
-    printf("----------------------------------------\n");
-
-    printf("Tipo livello: %s\n\n", nomi_livelli[livello->tipo]);
-
-    printf("   ");
-
-    for (int j = 0; j < COLONNE; j++) {
-        printf("%d  ", j);
-    }
-
-    printf("\n\n");
-
-    for (int i = 0; i < RIGHE; i++) {
-        printf("%d  ", i);
-
-        for (int j = 0; j < COLONNE; j++) {
-            printf("[%c]", simbolo_oggetto(livello->griglia[i][j].oggetto));
-        }
-
-        printf("\n\n");
-    }
-
-    printf("Legenda: L Latte di mandorla, T Torcia,\n");
-    printf("         W Walkie-talkie, M Mappa stropicciata\n");
 }
 
 
@@ -1416,17 +1366,23 @@ static void menu_game_master(void){
             case 5:
                 stampa_mappa();
                 break;
-            case 6:
+            case 6: {
+                int numero_livelli = conta_livelli(primo_livello);
+                if(numero_livelli == 0){
+                    printf("Non ci sono livelli da stampare.\n");
+                    break;
+                }
                 stampa_mappa();
-                int livello = leggi_intero("Inserisci il livello da modificare: ", 0, conta_livelli(primo_livello) - 1);
+                int livello = leggi_intero("Inserisci il livello da stampare: ", 0, numero_livelli - 1);
                 if(livello == -1){
                     printf("Lettura interrotta.\n");
                     return;
                 }
                 struct Livello *corrente = primo_livello;
                 for(int i = 0; i < livello; i++){corrente = corrente->sotto;}
-                stampa_livello(corrente,livello+1);
+                stampa_livello(corrente, livello);
                 break;
+            }
             case 7:
                 gioco_impostato= chiudi_mappa();
                 if(gioco_impostato){fine = 1; break;}
@@ -1608,9 +1564,6 @@ static void turno_giocatore(int indice_giocatore) {
             case 9:
                 mostra_zaino(giocatore);
                 break;
-            case 10:
-                stampa_mappa_oggetti(giocatore->livello);
-                break;
         } 
     }
 }
@@ -1632,10 +1585,9 @@ static int menu_azioni(void) {
     printf("║ [7] Mostra zona                      ║\n");
     printf("║ [8] Raccogli oggetto                 ║\n");
     printf("║ [9] Mostra zaino                     ║\n");
-    printf("║ [10] Mostra mappa oggetti            ║\n");
     printf("╚══════════════════════════════════════╝\n");
 
-    scelta = leggi_intero("Seleziona un'azione: ",1,10);
+    scelta = leggi_intero("Seleziona un'azione: ",1,9);
 
     return scelta;
 }
@@ -2013,7 +1965,7 @@ static int muovi_giocatore(struct Giocatore *giocatore) {
     printf("                 POSIZIONE ATTUALE\n");
     separatore();
 
-    int numero_livello = 1;
+    int numero_livello = 0;
     struct Livello *corrente = primo_livello;
     while (corrente != NULL && corrente != giocatore->livello) {
         corrente = corrente->sotto;
@@ -2025,11 +1977,10 @@ static int muovi_giocatore(struct Giocatore *giocatore) {
         return 0;
     }
 
-    printf("Tipo livello: %s\n", nomi_livelli[giocatore->livello->tipo]);
+    printf("Livello: %d (%s)\n", numero_livello,
+           nomi_livelli[giocatore->livello->tipo]);
     printf("Riga: %d\n", giocatore->riga);
     printf("Colonna: %d\n", giocatore->colonna);
-    stampa_livello(giocatore->livello, numero_livello);
-    stampa_mappa_oggetti(giocatore->livello);
 
     printf("\n--- MOVIMENTO ---\n");
     printf("[1] Nord\n[2] Sud\n[3] Est\n[4] Ovest\n");
@@ -2156,6 +2107,12 @@ static void mostra_giocatore(struct Giocatore *giocatore){
     mostra_zaino(giocatore);
 }
 
+/* Legenda dei simboli usati da simbolo_cella(), per la visuale del giocatore */
+static void stampa_legenda_zona(void){
+    printf("Legenda: . corridoio, # muro, V varco, S scala, F frammento, U uscita\n");
+    printf("Entita': R sorridente, G segugio, P festaiolo, C custode\n\n");
+}
+
 static void mostra_zona(struct Giocatore *giocatore){
     if(giocatore == NULL || giocatore->livello == NULL){
         printf("Errore: giocatore non valido.\n");
@@ -2168,6 +2125,8 @@ static void mostra_zona(struct Giocatore *giocatore){
     separatore();
     printf("                 INFORMAZIONI ZONA\n");
     separatore();
+
+    stampa_legenda_zona();
 
     if(giocatore->turni_torcia > 0){
         // Torcia accesa: visualizzo un'area 5x5 attorno al giocatore.
@@ -2189,7 +2148,6 @@ static void mostra_zona(struct Giocatore *giocatore){
 
     } else {
         // Torcia spenta: visualizzo un'area 3x3 attorno al giocatore.
-        printf("legenda: M = muro, V = varco, S = scala, F = frammento, C = custode, G = segugio, E = uscita, . = cella vuota\n\n");
         for(int i = riga - 1; i <= riga + 1; i++){
             for(int j = colonna - 1; j <= colonna + 1; j++){
 
@@ -2330,4 +2288,3 @@ void crediti(void) {
     printf("Realizzato da Andrea Bucigno.\n");
     separatore();
 }
-
