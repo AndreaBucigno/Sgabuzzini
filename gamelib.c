@@ -107,6 +107,7 @@ static const char *toStringTipoOggetto(enum Tipo_oggetto oggetto);
 static void stampa_livello(struct Livello *livello,int numero_livello);
 static void mescola_indici(int indici[], int numero_gicatori_attivi);
 static int turno_giocatore(int indice_giocatore);
+static void passa(struct Giocatore *giocatore);
 static int menu_azioni(void);
 static int muovi_giocatore(struct Giocatore *giocatore);  
 static void muovi_entita(void);
@@ -1537,12 +1538,20 @@ static int turno_giocatore(int indice_giocatore) {
         return 1;
     }
 
-    while (movimento_effettuato == 0) {
+    /* Il turno dura finche' il giocatore non lo cede con passa(). Si puo'
+       effettuare un solo spostamento (muovi, varco, scala, sprofonda); tutte
+       le altre azioni si possono ripetere, in qualsiasi ordine. */
+    while (1) {
         int scelta = menu_azioni();
 
         /* EOF: interrompo il turno e segnalo il problema a gioca(). */
         if (scelta == -1) {
             return 0;
+        }
+
+        if (scelta >= 1 && scelta <= 4 && movimento_effettuato) {
+            printf("Hai gia' effettuato uno spostamento in questo turno.\n");
+            continue;
         }
 
         switch (scelta) {
@@ -1563,7 +1572,7 @@ static int turno_giocatore(int indice_giocatore) {
                 break;
 
             case 5:
-                printf("Hai passato il turno.\n");
+                passa(giocatore);
                 return 1;
 
             case 6:
@@ -1582,9 +1591,34 @@ static int turno_giocatore(int indice_giocatore) {
                 mostra_zaino(giocatore);
                 break;
         }
+
+        /* Se durante l'azione il giocatore si e' perso, la sua memoria e'
+           stata liberata e il puntatore azzerato: il turno termina qui e
+           "giocatore" non va piu' usato. */
+        if (giocatori[indice_giocatore] == NULL) {
+            return 1;
+        }
+    }
+}
+
+/* Il giocatore cede il turno. A fine turno la torcia accesa consuma un turno. */
+static void passa(struct Giocatore *giocatore) {
+    if (giocatore == NULL) {
+        return;
     }
 
-    return 1;
+    printf("%s passa il turno.\n", giocatore->nome);
+
+    if (giocatore->turni_torcia > 0) {
+        giocatore->turni_torcia--;
+
+        if (giocatore->turni_torcia == 0) {
+            printf("La torcia di %s si e' spenta.\n", giocatore->nome);
+        } else {
+            printf("La torcia di %s restera' accesa per altri %d turni.\n",
+                   giocatore->nome, giocatore->turni_torcia);
+        }
+    }
 }
 
 
