@@ -105,8 +105,8 @@ static const char *toStringTipoCella(enum Tipo_cella tipo);
 static const char *toStringTipoEntita(enum Tipo_entita entita);
 static const char *toStringTipoOggetto(enum Tipo_oggetto oggetto);
 static void stampa_livello(struct Livello *livello,int numero_livello);
-static void mescola_indici(int indici[], int numero_gicatori_attivi); // allora questa funzione serve a mescolare i giocatori per facilitare la gestione dei turni dei giocatori
-static void turno_giocatore(int indice_giocatore);
+static void mescola_indici(int indici[], int numero_gicatori_attivi);
+static int turno_giocatore(int indice_giocatore);
 static int menu_azioni(void);
 static int muovi_giocatore(struct Giocatore *giocatore);  
 static void muovi_entita(void);
@@ -1406,6 +1406,7 @@ static void mescola_indici(int indici[], int numero_attivi) {
 }
 
 
+
 void gioca(void) {
     if (!gioco_impostato) {
         separatore();
@@ -1456,7 +1457,16 @@ void gioca(void) {
                    giocatori[indice_giocatore]->nome);
             separatore();
 
-            turno_giocatore(indice_giocatore);
+            if (!turno_giocatore(indice_giocatore)) {
+                printf("\nInput interrotto. La partita verra' terminata.\n");
+                partita_in_corso = 0;
+                break;
+            }
+        }
+
+        /* Se l'input e' stato interrotto, esco dal ciclo principale. */
+        if (!partita_in_corso) {
+            break;
         }
 
         int giocatori_rimasti = 0;
@@ -1484,9 +1494,9 @@ void gioca(void) {
     printf("\nLa partita e' terminata.\n");
 }
 
-static void turno_giocatore(int indice_giocatore) {
+static int turno_giocatore(int indice_giocatore) {
     if (giocatori[indice_giocatore] == NULL) {
-        return;
+        return 1;
     }
 
     int movimento_effettuato = 0;
@@ -1516,58 +1526,66 @@ static void turno_giocatore(int indice_giocatore) {
         giocatore->sanita_mentale = 0;
     }
 
-    printf("%s perde %d punti di sanita' mentale.\n",giocatore->nome, perdita);
+    printf("%s perde %d punti di sanita' mentale.\n",
+           giocatore->nome, perdita);
 
     if (giocatore->sanita_mentale == 0) {
         printf("%s ha perso la sanita' mentale ed e' stato eliminato!\n",
                giocatore->nome);
         free(giocatore);
         giocatori[indice_giocatore] = NULL;
-        return;
+        return 1;
     }
 
-    while (movimento_effettuato == 0){
+    while (movimento_effettuato == 0) {
         int scelta = menu_azioni();
-        
+
+        /* EOF: interrompo il turno e segnalo il problema a gioca(). */
+        if (scelta == -1) {
+            return 0;
+        }
+
         switch (scelta) {
             case 1:
-                if(movimento_effettuato == 0){
-                    movimento_effettuato = muovi_giocatore(giocatore);
-                }
+                movimento_effettuato = muovi_giocatore(giocatore);
                 break;
+
             case 2:
-                if(movimento_effettuato == 0){
-                    movimento_effettuato = attraversa_varco(giocatore);
-                }
+                movimento_effettuato = attraversa_varco(giocatore);
                 break;
+
             case 3:
-                if(movimento_effettuato == 0){
-                    movimento_effettuato = risali_scala(giocatore);
-                }
+                movimento_effettuato = risali_scala(giocatore);
                 break;
+
             case 4:
                 movimento_effettuato = sprofonda(giocatore);
                 break;
+
             case 5:
-                printf("hai passato il turno.\n");
-                return;
+                printf("Hai passato il turno.\n");
+                return 1;
+
             case 6:
-                printf("Mostra informazioni sul giocatore.\n");
                 mostra_giocatore(giocatore);
                 break;
+
             case 7:
                 mostra_zona(giocatore);
                 break;
+
             case 8:
                 raccogli_oggetto(giocatore);
                 break;
+
             case 9:
                 mostra_zaino(giocatore);
                 break;
-        } 
+        }
     }
-}
 
+    return 1;
+}
 
 
 static int menu_azioni(void) {
@@ -1741,6 +1759,7 @@ static void muovi_entita(void) {
     }
 }
 
+
 static int attraversa_varco(struct Giocatore *giocatore) {
 
     if (giocatore == NULL || giocatore->livello == NULL) {
@@ -1749,15 +1768,14 @@ static int attraversa_varco(struct Giocatore *giocatore) {
 
     struct Livello *corrente = giocatore->livello;
 
-    // Verifico che il giocatore si trovi su un varco
-    struct Cella *cella_corrente = &corrente->griglia[giocatore->riga][giocatore->colonna];
+    struct Cella *cella_corrente =
+        &corrente->griglia[giocatore->riga][giocatore->colonna];
 
     if (cella_corrente->tipo != varco) {
         printf("Non ti trovi su un varco!\n");
         return 0;
     }
 
-    // Verifico che esista un livello sottostante
     struct Livello *successivo = corrente->sotto;
 
     if (successivo == NULL) {
@@ -1773,10 +1791,22 @@ static int attraversa_varco(struct Giocatore *giocatore) {
         return 0;
     }
 
-    // Aggiorno la posizione del giocatore
-    giocatore->livello = successivo;
-    
-    for(int i = 0; i < RIGHE; i++) {
+    /* Calcolo la posizione del livello nella lista, partendo da 0. */
+    int numero_livello = 0;
+    struct Livello *livello = primo_livello;
+
+    while (livello != NULL && livello != successivo) {
+        livello = livello->sotto;
+        numero_livello++;
+    }
+
+    if (livello == NULL) {
+        printf("Errore: livello di destinazione non presente nella mappa.\n");
+        return 0;
+    }
+
+    /* Individuo le coordinate della cella di destinazione. */
+    for (int i = 0; i < RIGHE; i++) {
         for (int j = 0; j < COLONNE; j++) {
             if (&successivo->griglia[i][j] == destinazione) {
                 giocatore->riga = i;
@@ -1786,8 +1816,10 @@ static int attraversa_varco(struct Giocatore *giocatore) {
         }
     }
 
+    giocatore->livello = successivo;
+
     printf("%s ha attraversato il varco e si trova ora nel livello %d.\n",
-           giocatore->nome, giocatore->livello->tipo);
+           giocatore->nome, numero_livello);
 
     return 1;
 }
