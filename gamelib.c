@@ -70,6 +70,9 @@ static struct Giocatore *giocatori[4] = {NULL};
 static enum Difficolta difficolta;
 static struct Livello *primo_livello = NULL;
 static int gioco_impostato = 0; /* 0 se il gioco non è impostato, 1 se è impostato da chiudi_mappa() */
+static int custode_sconfitto = 0; /* 1 se un giocatore ha sconfitto il custode: la partita termina subito */
+static char ultimi_vincitori[3][40]; /* nomi dei vincitori delle ultime tre partite (copiati, non puntatori) */
+static int numero_vincitori = 0; /* quanti dei tre posti di ultimi_vincitori sono occupati */
 
 static const struct Parametri_di_difficolta parametri[3] = {
     {30, 10, 50, 30, 20, 30, 0, 1, 40, 15, 17, 19, 21, 5, 8, 15, 20}, /* Visitatore */
@@ -135,6 +138,12 @@ static void mostra_giocatore(struct Giocatore *giocatore);
 static void mostra_zona(struct Giocatore *giocatore);
 static int usa_oggetto(struct Giocatore *giocatore, int indice_oggetto);
 static int combatti(struct Giocatore *giocatore);
+static int utilizza_oggetto(struct Giocatore *giocatore);
+static int entita_blocca(struct Giocatore *giocatore);
+static void elimina_giocatore(struct Giocatore *giocatore);
+static struct Cella *trova_cella_fuga(struct Livello *livello);
+static void stampa_celle_speciali(struct Livello *livello);
+static void registra_vincitore(const char *nome);
 
 
 void imposta_gioco(void) {
@@ -1427,6 +1436,7 @@ void gioca(void) {
 
     int partita_in_corso = 1;
     int numero_round = 1;
+    custode_sconfitto = 0;
     int array_indici[numero_giocatori];
 
     for (int i = 0; i < numero_giocatori; i++) {
@@ -1470,6 +1480,13 @@ void gioca(void) {
 
             if (!turno_giocatore(indice_giocatore)) {
                 printf("\nInput interrotto. La partita verra' terminata.\n");
+                partita_in_corso = 0;
+                break;
+            }
+
+            /* Il primo che sconfigge il custode vince: la partita termina
+               subito, senza completare il giro. */
+            if (custode_sconfitto) {
                 partita_in_corso = 0;
                 break;
             }
@@ -1541,10 +1558,7 @@ static int turno_giocatore(int indice_giocatore) {
            giocatore->nome, perdita);
 
     if (giocatore->sanita_mentale == 0) {
-        printf("%s ha perso la sanita' mentale ed e' stato eliminato!\n",
-               giocatore->nome);
-        free(giocatore);
-        giocatori[indice_giocatore] = NULL;
+        elimina_giocatore(giocatore);
         return 1;
     }
 
@@ -1604,12 +1618,21 @@ static int turno_giocatore(int indice_giocatore) {
             case 10:
                 combatti(giocatore);
                 break;
+
+            case 11:
+                registra_frammento(giocatore);
+                break;
+
+            case 12:
+                utilizza_oggetto(giocatore);
+                break;
         }
 
         /* Se durante l'azione il giocatore si e' perso, la sua memoria e'
            stata liberata e il puntatore azzerato: il turno termina qui e
-           "giocatore" non va piu' usato. */
-        if (giocatori[indice_giocatore] == NULL) {
+           "giocatore" non va piu' usato. Termina anche se il giocatore ha
+           appena sconfitto il custode (la partita e' finita). */
+        if (giocatori[indice_giocatore] == NULL || custode_sconfitto) {
             return 1;
         }
     }
@@ -1651,10 +1674,12 @@ static int menu_azioni(void) {
     printf("║ [7] Mostra zona                      ║\n");
     printf("║ [8] Raccogli oggetto                 ║\n");
     printf("║ [9] Mostra zaino                     ║\n");
-    printf("║ [10] Combatti                         ║\n");
+    printf("║ [10] Combatti                        ║\n");
+    printf("║ [11] Registra frammento              ║\n");
+    printf("║ [12] Utilizza oggetto                ║\n");
     printf("╚══════════════════════════════════════╝\n");
 
-    scelta = leggi_intero("Seleziona un'azione: ",1,10);
+    scelta = leggi_intero("Seleziona un'azione: ",1,12);
 
     return scelta;
 }
@@ -1825,6 +1850,11 @@ static int attraversa_varco(struct Giocatore *giocatore) {
         return 0;
     }
 
+    if (entita_blocca(giocatore)) {
+        printf("C'e' un'entita' nella tua cella: sconfiggila con combatti() prima di spostarti.\n");
+        return 0;
+    }
+
     struct Livello *successivo = corrente->sotto;
 
     if (successivo == NULL) {
@@ -1888,6 +1918,11 @@ static int risali_scala(struct Giocatore *giocatore){
 
     if(cella_corrente->tipo != scala){
         printf("Non ti trovi su una scala!\n");
+        return 0;
+    }
+
+    if(entita_blocca(giocatore)){
+        printf("C'e' un'entita' nella tua cella: sconfiggila con combatti() prima di spostarti.\n");
         return 0;
     }
 
@@ -1962,14 +1997,7 @@ static int sprofonda(struct Giocatore *giocatore){
         giocatore->sanita_mentale -= 15;
         if(giocatore->sanita_mentale <= 0){
             giocatore->sanita_mentale = 0;
-            for(int i = 0; i < numero_giocatori; i++){
-                if(giocatori[i] == giocatore){
-                    printf("%s ha perso la sanita' mentale ed e' stato eliminato!\n", giocatore->nome);
-                    free(giocatore);
-                    giocatori[i] = NULL;
-                    break;
-                }
-            }
+            elimina_giocatore(giocatore);
         }
 
         return 1;
@@ -1987,7 +2015,7 @@ static int raccogli_oggetto(struct Giocatore *giocatore){
         return 0;
     }
 
-    if(cella_corrente.entita != nessuna_entita){
+    if(entita_blocca(giocatore)){
         printf("Non puoi raccogliere l'oggetto mentre c'è un'entità nella cella.\n");
         return 0;
     }
@@ -2034,29 +2062,7 @@ static void mostra_zaino(struct Giocatore *giocatore) {
     }
 
     printf("╚══════════════════════════════════════╝\n");
-    separatore();
-    if(giocatore->zaino[0] != nessun_oggetto || giocatore->zaino[1] != nessun_oggetto || giocatore->zaino[2] != nessun_oggetto){
-        int scelta = leggi_intero("vuoi usare un oggetto? (1 = sì, 0 = no): ", 0, 1);
-        if(scelta == -1){
-            printf("Lettura interrotta.\n");
-            return;
-        }else if(scelta==1){
-            int slot = leggi_intero("Seleziona lo slot dell'oggetto da usare (1-3): ", 1, 3);
-            if(slot == -1){
-                printf("Lettura interrotta.\n");
-                return;
-            }
-
-            if(usa_oggetto(giocatore, slot - 1) == 0){
-                printf("Errore nell'uso dell'oggetto.\n");
-            }
-        }
-    }
-    separatore();
-    return;
 }
-
-
 
 static int usa_oggetto(struct Giocatore *giocatore, int indice){
     if(giocatore == NULL || indice < 0 || indice >= 3){
@@ -2081,20 +2087,17 @@ static int usa_oggetto(struct Giocatore *giocatore, int indice){
         giocatore->turni_torcia = 5;
 
     }else if(giocatore->zaino[indice] == mappa_stropicciata){
-        printf("La mappa stropicciata ti permette di vedere la mappa completa.\n");
-        struct Livello *livello_corrente = giocatore->livello;
-
-        printf("Attualmente sei alla posizione (%d, %d).\n", giocatore->riga, giocatore->colonna);
-        printf("Ecco il livello corrente completo:\n");
-
-        stampa_livello(livello_corrente, 0);
+        printf("La mappa stropicciata ti mostra dove si trovano varchi, scale, frammenti e uscita di questo livello:\n");
+        stampa_celle_speciali(giocatore->livello);
 
     }else if(giocatore->zaino[indice] == walkie_talkie){
         printf("Il walkie-talkie ti permette di comunicare con gli altri giocatori.\nGli altri giocatori ti comunicano le loro posizioni attuali:\n");
 
+        int altri_giocatori = 0;
         for(int i = 0; i < numero_giocatori; i++){
             if(giocatori[i] != NULL && giocatori[i] != giocatore &&
                giocatori[i]->livello != NULL){
+                altri_giocatori++;
 
                 printf("%s si trova al livello %d, posizione (%d, %d).\n",
                     giocatori[i]->nome,
@@ -2103,12 +2106,173 @@ static int usa_oggetto(struct Giocatore *giocatore, int indice){
                     giocatori[i]->colonna);
             }
         }
+
+        if(altri_giocatori == 0){
+            printf("Non ci sono altri giocatori in gioco.\n");
+        }
     }
 
     giocatore->zaino[indice] = nessun_oggetto;
     return 1;
 }
 
+/* Il giocatore sceglie un oggetto dello zaino e lo utilizza; l'oggetto
+   viene rimosso dallo zaino. Si puo' usare anche durante un combattimento. */
+static int utilizza_oggetto(struct Giocatore *giocatore){
+    if(giocatore == NULL){
+        return 0;
+    }
+
+    if(giocatore->zaino[0] == nessun_oggetto &&
+       giocatore->zaino[1] == nessun_oggetto &&
+       giocatore->zaino[2] == nessun_oggetto){
+        printf("Il tuo zaino e' vuoto: non hai oggetti da utilizzare.\n");
+        return 0;
+    }
+
+    mostra_zaino(giocatore);
+
+    int slot = leggi_intero("Seleziona lo slot dell'oggetto da usare (1-3, 0 per annullare): ", 0, 3);
+    if(slot == -1){
+        printf("Lettura interrotta.\n");
+        return 0;
+    }
+
+    if(slot == 0){
+        printf("Nessun oggetto utilizzato.\n");
+        return 0;
+    }
+
+    return usa_oggetto(giocatore, slot - 1);
+}
+
+/* Un'entita' nella cella del giocatore gli impedisce di spostarsi, di
+   raccogliere oggetti e di registrare frammenti finche' non e' sconfitta.
+   Eccezione: un giocatore con la torcia accesa puo' ignorare il sorridente.
+   Restituisce 1 se l'entita' presente blocca il giocatore, 0 altrimenti. */
+static int entita_blocca(struct Giocatore *giocatore){
+    if(giocatore == NULL || giocatore->livello == NULL){
+        return 0;
+    }
+
+    enum Tipo_entita entita =
+        giocatore->livello->griglia[giocatore->riga][giocatore->colonna].entita;
+
+    if(entita == nessuna_entita){
+        return 0;
+    }
+
+    if(entita == sorridente && giocatore->turni_torcia > 0){
+        return 0;
+    }
+
+    return 1;
+}
+
+/* Elimina un giocatore che ha perso tutta la sanita' mentale: libera la sua
+   memoria e imposta a NULL il puntatore nell'array. Dopo la chiamata il
+   puntatore "giocatore" non va piu' usato. */
+static void elimina_giocatore(struct Giocatore *giocatore){
+    for(int i = 0; i < numero_giocatori; i++){
+        if(giocatori[i] == giocatore){
+            printf("%s ha perso la sanita' mentale ed e' stato eliminato!\n", giocatore->nome);
+            free(giocatore);
+            giocatori[i] = NULL;
+            return;
+        }
+    }
+}
+
+/* Cella corridoio priva di entita', scelta a caso, dove puo' fuggire
+   un'entita' sconfitta (gli oggetti non contano). Va chiamata PRIMA di
+   liberare la cella del giocatore: finche' l'entita' e' ancora li', la cella
+   non puo' essere scelta e la fuga avviene davvero in un'altra cella. */
+static struct Cella *trova_cella_fuga(struct Livello *livello){
+    if(livello == NULL){
+        return NULL;
+    }
+
+    int candidate = 0;
+    for(int i = 0; i < RIGHE; i++){
+        for(int j = 0; j < COLONNE; j++){
+            if(livello->griglia[i][j].tipo == corridoio &&
+               livello->griglia[i][j].entita == nessuna_entita){
+                candidate++;
+            }
+        }
+    }
+
+    if(candidate == 0){
+        return NULL;
+    }
+
+    int scelta = numero_casuale(0, candidate - 1);
+    for(int i = 0; i < RIGHE; i++){
+        for(int j = 0; j < COLONNE; j++){
+            if(livello->griglia[i][j].tipo == corridoio &&
+               livello->griglia[i][j].entita == nessuna_entita){
+                if(scelta == 0){
+                    return &livello->griglia[i][j];
+                }
+                scelta--;
+            }
+        }
+    }
+
+    return NULL;
+}
+
+/* Memorizza il nome del vincitore tra gli ultimi tre (copiandolo: le struct
+   Giocatore vengono deallocate a fine partita). Il piu' recente e' in posizione 0. */
+static void registra_vincitore(const char *nome){
+    for(int i = 2; i > 0; i--){
+        strcpy(ultimi_vincitori[i], ultimi_vincitori[i - 1]);
+    }
+
+    strncpy(ultimi_vincitori[0], nome, sizeof(ultimi_vincitori[0]) - 1);
+    ultimi_vincitori[0][sizeof(ultimi_vincitori[0]) - 1] = '\0';
+
+    if(numero_vincitori < 3){
+        numero_vincitori++;
+    }
+}
+
+/* Mappa stropicciata: elenca la posizione delle celle varco, scala,
+   frammento e uscita del livello (e nient'altro). */
+static void stampa_celle_speciali(struct Livello *livello){
+    if(livello == NULL){
+        return;
+    }
+
+    const enum Tipo_cella speciali[4] = {varco, scala, frammento, uscita};
+    int trovate = 0;
+
+    for(int k = 0; k < 4; k++){
+        for(int i = 0; i < RIGHE; i++){
+            for(int j = 0; j < COLONNE; j++){
+                if(livello->griglia[i][j].tipo == speciali[k]){
+                    printf("- %s in (%d, %d)\n", nomi_celle[speciali[k]], i, j);
+                    trovate++;
+                }
+            }
+        }
+    }
+
+    if(trovate == 0){
+        printf("Non ci sono celle speciali in questo livello.\n");
+    }
+}
+
+/* Combattimento contro l'entita' presente nella cella del giocatore.
+   Procedura (scelta progettuale): si combatte a round, finche' l'entita' e'
+   sconfitta o il giocatore perde tutta la sanita' mentale (unica eccezione:
+   contro il sorridente il combattimento si interrompe se si accende una torcia).
+   A ogni round il giocatore sceglie se attaccare o usare un oggetto.
+   - Attacco: potenza = d20 + resistenza + fortuna/2; il colpo riesce se la
+     potenza e' almeno pari alla forza dell'entita' oppure se il d20 vale 20
+     (cosi' ogni tentativo ha probabilita' maggiore di zero, anche col custode).
+   - Costo in sanita' mentale: ogni round costa il danno dell'entita' se il
+     colpo fallisce, la meta' del danno (minimo 1) se riesce. */
 static int combatti(struct Giocatore *giocatore){
     if(giocatore == NULL || giocatore->livello == NULL){
         return 0;
@@ -2121,128 +2285,136 @@ static int combatti(struct Giocatore *giocatore){
 
     int forza_entita = 0;
     int danno_entita = 0;
-    const char *nome_entita = NULL;
-    int custode_trovato = 0;
 
     switch(tipo_entita){
-
-        case custode:
-            nome_entita = "Custode";
-            forza_entita = parametri[difficolta].forza_custode;
-            danno_entita = parametri[difficolta].danno_custode;
-            custode_trovato = 1;
-
-            for(int i = 0; i < 3; i++){
-                if(giocatore->frammenti[i] == NULL){
-                    printf("Non hai ancora raccolto tutti e tre i frammenti!\n");
-                    return 0;
-                }
-            }
-            break;
+        case nessuna_entita:
+            printf("Non c'e' nessuna entita' da combattere in questa cella.\n");
+            return 0;
 
         case sorridente:
-            nome_entita = "Sorridente";
-
             if(giocatore->turni_torcia > 0){
-                printf("Hai la torcia attiva, percio' il mostro Sorridente non puo' attaccarti!\n");
-                return 1;
+                printf("Hai la torcia accesa: il Sorridente non puo' farti nulla e puoi ignorarlo.\n");
+                return 0;
             }
-
             forza_entita = parametri[difficolta].forza_sorridente;
             danno_entita = parametri[difficolta].danno_sorridente;
             break;
 
         case segugio:
-            nome_entita = "Segugio";
             forza_entita = parametri[difficolta].forza_segugio;
             danno_entita = parametri[difficolta].danno_segugio;
             break;
 
         case festaiolo:
-            nome_entita = "Festaiolo";
             forza_entita = parametri[difficolta].forza_festaiolo;
             danno_entita = parametri[difficolta].danno_festaiolo;
             break;
 
-        case nessuna_entita:
-            printf("Non c'e' nessuna entita' da combattere in questa cella.\n");
-            return 0;
-
-        default:
-            printf("Errore: tipo di entita' non valido.\n");
-            return 0;
+        case custode:
+            if(conta_frammenti(giocatore) < 3){
+                printf("Non puoi affrontare il Custode: devi prima registrare tutti e 3 i frammenti!\n");
+                return 0;
+            }
+            forza_entita = parametri[difficolta].forza_custode;
+            danno_entita = parametri[difficolta].danno_custode;
+            break;
     }
 
-    printf("\nInizia il combattimento contro il mostro %s!\n", nome_entita);
+    const char *nome_entita = nomi_entita[tipo_entita];
+    printf("\nInizia il combattimento contro: %s!\n", nome_entita);
 
-    int potenza_attacco =
-        tira_dado(20) + giocatore->resistenza + giocatore->fortuna / 2;
+    while(1){
+        printf("\n--- COMBATTIMENTO: %s (forza %d) ---\n", nome_entita, forza_entita);
+        printf("Sanita' mentale: %d\n", giocatore->sanita_mentale);
+        printf("[1] Attacca\n[2] Usa un oggetto\n");
 
-    printf("La tua potenza di attacco e': %d\n", potenza_attacco);
-    printf("La forza del mostro e': %d\n", forza_entita);
+        int scelta = leggi_intero("Cosa fai? ", 1, 2);
+        if(scelta == -1){
+            printf("Lettura interrotta.\n");
+            return 0;
+        }
 
-    if(potenza_attacco >= forza_entita){
+        if(scelta == 2){
+            if(utilizza_oggetto(giocatore) &&
+               tipo_entita == sorridente && giocatore->turni_torcia > 0){
+                printf("La luce della torcia scaccia l'oscurita': il combattimento col Sorridente si interrompe.\n");
+                return 1;
+            }
+            continue;
+        }
 
-        printf("Hai sconfitto il mostro %s!\n", nome_entita);
+        int dado = tira_dado(20);
+        int potenza = dado + giocatore->resistenza + giocatore->fortuna / 2;
+        printf("Tiri %d: la tua potenza di attacco e' %d.\n", dado, potenza);
 
-        cella_corrente->entita = nessuna_entita;
+        int colpo_riuscito = (dado == 20 || potenza >= forza_entita);
 
-        if(custode_trovato){
-            printf("Hai sconfitto il Custode! Hai completato la partita!\n");
-            partita_in_corso = 0;
+        int costo = danno_entita;
+        if(colpo_riuscito){
+            costo = danno_entita / 2;
+            if(costo < 1){
+                costo = 1;
+            }
+        }
+
+        giocatore->sanita_mentale -= costo;
+        if(giocatore->sanita_mentale <= 0){
+            giocatore->sanita_mentale = 0;
+            elimina_giocatore(giocatore);
             return 1;
         }
 
-        if(numero_casuale(1, 100) <= 50){
-            printf("Il mostro %s e' scomparso!\n", nome_entita);
+        printf("Perdi %d punti di sanita' mentale (te ne restano %d).\n",
+               costo, giocatore->sanita_mentale);
+
+        if(!colpo_riuscito){
+            printf("Il colpo fallisce: %s resiste!\n", nome_entita);
+            continue;
+        }
+
+        printf("Hai sconfitto: %s!\n", nome_entita);
+
+        if(tipo_entita == custode){
+            cella_corrente->entita = nessuna_entita;
+            custode_sconfitto = 1;
+            registra_vincitore(giocatore->nome);
+            printf("%s ha sconfitto il Custode ed e' uscito dagli Sgabuzzini: ha vinto la partita!\n",
+                   giocatore->nome);
+            return 1;
+        }
+
+        /* Un'entita' sconfitta scompare con probabilita' 50%; altrimenti
+           fugge in un'altra cella corridoio senza entita' del livello (se non
+           ce ne sono, scompare comunque). La cella di fuga si sceglie prima di
+           liberare la cella del giocatore. */
+        int scompare = (numero_casuale(1, 100) <= 50);
+        struct Cella *cella_fuga = NULL;
+        if(!scompare){
+            cella_fuga = trova_cella_fuga(giocatore->livello);
+        }
+
+        cella_corrente->entita = nessuna_entita;
+
+        if(cella_fuga != NULL){
+            cella_fuga->entita = tipo_entita;
+            printf("%s fugge in un'altra cella del livello!\n", nome_entita);
         } else {
-
-            struct Cella *cella_libera =
-                trova_cella_libera(giocatore->livello, 0);
-
-            if(cella_libera != NULL){
-                cella_libera->entita = tipo_entita;
-
-                printf("Il mostro %s e' fuggito in un'altra cella!\n",
-                       nome_entita);
-            } else {
-                printf("Il mostro %s non ha trovato una via di fuga ed e' scomparso!\n",
-                       nome_entita);
-            }
+            printf("%s scompare definitivamente dalla mappa!\n", nome_entita);
         }
 
-    } else {
-
-        printf("Non sei riuscito a sconfiggere il mostro %s!\n",
-               nome_entita);
-
-        giocatore->sanita_mentale -= danno_entita;
-
-        if(giocatore->sanita_mentale <= 0){
-            giocatore->sanita_mentale = 0;
-
-            for(int i = 0; i < numero_giocatori; i++){
-                if(giocatori[i] == giocatore){
-                    printf("%s ha perso la sanita' mentale ed e' stato eliminato!\n",
-                           giocatore->nome);
-
-                    free(giocatore);
-                    giocatori[i] = NULL;
-                    return 1;
-                }
-            }
-        }
-
-        printf("Sanita' mentale rimanente: %d\n",
-               giocatore->sanita_mentale);
+        printf("La tua cella e' libera: puoi proseguire il turno.\n");
+        return 1;
     }
-
-    return 1;
 }
 
 /* Mostra la posizione corrente e gestisce uno spostamento del giocatore. */
 static int muovi_giocatore(struct Giocatore *giocatore) {
     if (giocatore == NULL || giocatore->livello == NULL) {
+        return 0;
+    }
+
+    if (entita_blocca(giocatore)) {
+        printf("C'e' un'entita' nella tua cella: sconfiggila con combatti() prima di spostarti.\n");
         return 0;
     }
 
@@ -2329,6 +2501,11 @@ static int registra_frammento(struct Giocatore *giocatore) {
 
     if (cella_corrente->tipo != frammento) {
         printf("Non ti trovi su una cella contenente un frammento.\n");
+        return 0;
+    }
+
+    if (entita_blocca(giocatore)) {
+        printf("C'e' un'entita' nella tua cella: sconfiggila con combatti() prima di registrare il frammento.\n");
         return 0;
     }
 
@@ -2571,5 +2748,15 @@ void crediti(void) {
     separatore();
     printf("Sgabuzzini - Progetto di Programmazione Procedurale\n");
     printf("Realizzato da Andrea Bucigno.\n");
+    separatore();
+
+    printf("Vincitori delle ultime partite (dalla piu' recente):\n");
+    if (numero_vincitori == 0) {
+        printf("  Nessuna partita e' stata ancora vinta.\n");
+    } else {
+        for (int i = 0; i < numero_vincitori; i++) {
+            printf("  %d. %s\n", i + 1, ultimi_vincitori[i]);
+        }
+    }
     separatore();
 }
