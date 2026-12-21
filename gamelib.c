@@ -1035,7 +1035,7 @@ static void stampa_livello(struct Livello *livello,int numero_livello){
         return;
     }
 
-    printf("\nLivello: %d\n\n", numero_livello);
+    printf("\nLivello: %d\n\n", numero_livello + 1);
 
     printf("   ");
 
@@ -1898,7 +1898,7 @@ static int attraversa_varco(struct Giocatore *giocatore) {
     giocatore->livello = successivo;
 
     printf("%s ha attraversato il varco e si trova ora nel livello %d.\n",
-           giocatore->nome, numero_livello);
+           giocatore->nome, numero_livello + 1);
 
     return 1;
 }
@@ -2434,7 +2434,7 @@ static int muovi_giocatore(struct Giocatore *giocatore) {
         return 0;
     }
 
-    printf("Livello: %d (%s)\n", numero_livello,
+    printf("Livello: %d (%s)\n", numero_livello + 1,
            nomi_livelli[giocatore->livello->tipo]);
     printf("Riga: %d\n", giocatore->riga);
     printf("Colonna: %d\n", giocatore->colonna);
