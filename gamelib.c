@@ -123,7 +123,7 @@ static int registra_frammento(struct Giocatore *giocatore);
 static int conta_frammenti(struct Giocatore *giocatore);
 static void mostra_giocatore(struct Giocatore *giocatore);
 static void mostra_zona(struct Giocatore *giocatore);
-
+static int usa_oggetto(struct Giocatore *giocatore, int indice_oggetto);
 
 
 
@@ -2019,6 +2019,79 @@ static void mostra_zaino(struct Giocatore *giocatore) {
     }
 
     printf("╚══════════════════════════════════════╝\n");
+
+    if(giocatore->zaino[0] != nessun_oggetto || giocatore->zaino[1] != nessun_oggetto || giocatore->zaino[2] != nessun_oggetto){
+        int scelta = leggi_intero("vuoi usare un oggetto? (1 = sì, 0 = no): ", 0, 1);
+        if(scelta == -1){
+            printf("Lettura interrotta.\n");
+            return;
+        }else if(scelta==1){
+            int slot = leggi_intero("Seleziona lo slot dell'oggetto da usare (1-3): ", 1, 3);
+            if(slot == -1){
+                printf("Lettura interrotta.\n");
+                return;
+            }
+
+            if(usa_oggetto(giocatore, slot - 1) == 0){
+                printf("Errore nell'uso dell'oggetto.\n");
+            }
+        }
+    }
+
+    return;
+}
+
+
+
+static int usa_oggetto(struct Giocatore *giocatore, int indice){
+    if(giocatore == NULL || indice < 0 || indice >= 3){
+        return 0;
+    }
+
+    if(giocatore->zaino[indice] == nessun_oggetto){
+        printf("Lo slot %d è vuoto.\n", indice + 1);
+        return 0;
+    }
+
+    printf("Hai usato l'oggetto: %s.\n", toStringTipoOggetto(giocatore->zaino[indice]));
+
+    if(giocatore->zaino[indice] == latte_di_mandorla){
+        giocatore->sanita_mentale += parametri[difficolta].sanita_latte;
+
+        if(giocatore->sanita_mentale > 100){
+            giocatore->sanita_mentale = 100;
+        }
+
+    }else if(giocatore->zaino[indice] == torcia){
+        giocatore->turni_torcia = 5;
+
+    }else if(giocatore->zaino[indice] == mappa_stropicciata){
+        printf("La mappa stropicciata ti permette di vedere la mappa completa.\n");
+        struct Livello *livello_corrente = giocatore->livello;
+
+        printf("Attualmente sei alla posizione (%d, %d).\n", giocatore->riga, giocatore->colonna);
+        printf("Ecco il livello corrente completo:\n");
+
+        stampa_livello(livello_corrente, 0);
+
+    }else if(giocatore->zaino[indice] == walkie_talkie){
+        printf("Il walkie-talkie ti permette di comunicare con gli altri giocatori.\nGli altri giocatori ti comunicano le loro posizioni attuali:\n");
+
+        for(int i = 0; i < numero_giocatori; i++){
+            if(giocatori[i] != NULL && giocatori[i] != giocatore &&
+               giocatori[i]->livello != NULL){
+
+                printf("%s si trova al livello %d, posizione (%d, %d).\n",
+                    giocatori[i]->nome,
+                    conta_livelli(primo_livello) - conta_livelli(giocatori[i]->livello),
+                    giocatori[i]->riga,
+                    giocatori[i]->colonna);
+            }
+        }
+    }
+
+    giocatore->zaino[indice] = nessun_oggetto;
+    return 1;
 }
 
 /* Mostra la posizione corrente e gestisce uno spostamento del giocatore. */
