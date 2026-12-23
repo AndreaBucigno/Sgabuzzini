@@ -2633,6 +2633,7 @@ static void mostra_giocatore(struct Giocatore *giocatore){
     printf("Resistenza: %d\n", giocatore->resistenza);
     printf("Livello corrente: %s\n", nomi_livelli[giocatore->livello->tipo]);
     printf("Posizione: (%d, %d)\n", giocatore->riga, giocatore->colonna);
+    printf("Turni torcia rimanenti: %d\n", giocatore->turni_torcia);
 
     int frammenti_registrati = conta_frammenti(giocatore);
     printf("Frammenti registrati: %d/3\n", frammenti_registrati);
