@@ -1232,26 +1232,43 @@ static int chiudi_mappa(void){
     struct Livello *corrente = primo_livello;
     struct Livello *tmp = NULL;
 
+    int mappa_valida = 1;
+
     // Controllo che ci siano almeno 6 livelli.
     int numero_livelli = conta_livelli(corrente);
 
     if(numero_livelli < 6){
+        printf("Vincolo violato: la mappa deve contenere almeno 6 livelli.\n");
+        mappa_valida = 0;
+    }
+
+    // Se non ci sono livelli, non posso effettuare gli altri controlli.
+    if(corrente == NULL){
+        printf("Vincolo violato: la mappa non contiene livelli.\n");
         return 0;
     }
 
     int indice_livello = 0;
-    int contatore_frammenti=0;
+    int contatore_frammenti = 0;
     int numero_uscite = 0;
     int numero_custodi = 0;
 
-    if(corrente->griglia[0][0].tipo!= corridoio || corrente->griglia[0][0].entita != nessuna_entita){
-        return 0;
+    // Controllo la cella iniziale del primo livello.
+    if(corrente->griglia[0][0].tipo != corridoio ||
+       corrente->griglia[0][0].entita != nessuna_entita){
+
+        printf("Vincolo violato: la cella [0][0] del primo livello,");
+        printf("deve essere un corridoio senza entita'.\n");
+
+        mappa_valida = 0;
     }
+
     while(corrente != NULL){
+
         int numero_varchi = 0;
         int numero_scale = 0;
         int numero_frammenti = 0;
-        
+
         // Scorro tutte le celle del livello corrente.
         for(int i = 0; i < RIGHE; i++){
             for(int j = 0; j < COLONNE; j++){
@@ -1265,7 +1282,8 @@ static int chiudi_mappa(void){
                     numero_custodi++;
 
                     if(corrente->griglia[i][j].tipo != uscita){
-                        return 0;
+                        printf("Vincolo violato: il custode deve essere posizionato su una cella di uscita (livello %d, cella [%d][%d]).\n",indice_livello, i, j);
+                        mappa_valida = 0;
                     }
                 }
 
@@ -1273,6 +1291,7 @@ static int chiudi_mappa(void){
                     numero_frammenti++;
                     contatore_frammenti++;
                 }
+
                 if(corrente->griglia[i][j].tipo == varco){
                     numero_varchi++;
                 }
@@ -1281,60 +1300,96 @@ static int chiudi_mappa(void){
                     numero_scale++;
                 }
 
-                if(corrente->griglia[i][j].tipo == muro && (i%2 == 0 || j%2 == 0)){
-                    return 0;
+                // Controllo la posizione dei muri.
+                if(corrente->griglia[i][j].tipo == muro &&
+                   (i % 2 == 0 || j % 2 == 0)){
+
+                    printf("Vincolo violato: muro in posizione non consentita (livello %d, cella [%d][%d]).\n", indice_livello, i, j);
+                    mappa_valida = 0;
                 }
 
-                if(corrente->griglia[i][j].tipo == muro && (corrente->griglia[i][j].entita != nessuna_entita || corrente->griglia[i][j].oggetto != nessun_oggetto)){
-                        return 0;
-                    }
+                // Controllo che i muri non contengano entita' o oggetti.
+                if(corrente->griglia[i][j].tipo == muro &&
+                   (corrente->griglia[i][j].entita != nessuna_entita ||
+                    corrente->griglia[i][j].oggetto != nessun_oggetto)){
+
+                    printf("Vincolo violato: il muro non puo' contenere "
+                           "entita' o oggetti (livello %d, cella [%d][%d]).\n",
+                           indice_livello, i, j);
+
+                    mappa_valida = 0;
                 }
+            }
         }
+
+        // Ogni livello puo' contenere al massimo un frammento.
         if(numero_frammenti > 1){
-            return 0;
+            printf("Vincolo violato: il livello %d contiene piu' di un frammento.\n",indice_livello);
+            mappa_valida = 0;
         }
+
+        // Controllo le scale.
         if(indice_livello == 0){
+
             if(numero_scale != 0){
-                return 0;
+                printf("Vincolo violato: il primo livello non deve contenere scale.\n");
+                mappa_valida = 0;
             }
+
         } else {
+
             if(numero_scale != 1){
-                return 0;
+                printf("Vincolo violato: il livello %d deve contenere esattamente una scala (ne contiene %d).\n",indice_livello, numero_scale);
+
+                mappa_valida = 0;
             }
         }
+
+        // Controllo i varchi.
         if(indice_livello == numero_livelli - 1){
+
             if(numero_varchi != 0){
-                return 0;
+                printf("Vincolo violato: l'ultimo livello non deve contenere varchi.\n");
+                mappa_valida = 0;
             }
+
         } else {
+
             if(numero_varchi != 1){
-                return 0;
+                printf("Vincolo violato: il livello %d deve contenere esattamente un varco (ne contiene %d).\n",indice_livello, numero_varchi);
+                mappa_valida = 0;
             }
         }
-        
+
         corrente = corrente->sotto;
         indice_livello++;
     }
 
+    // Controllo il numero totale di frammenti.
     if(contatore_frammenti != 3){
-            return 0;
-        } 
+        printf("Vincolo violato: la mappa deve contenere esattamente 3 frammenti (ne contiene %d).\n",contatore_frammenti);
+        mappa_valida = 0;
+    }
 
-    //verifica ceh ci sia un unica uscita
+    // Controllo che ci sia un'unica uscita.
     if(numero_uscite != 1){
-        return 0;
+        printf("Vincolo violato: la mappa deve contenere esattamente una uscita (ne contiene %d).\n",numero_uscite);
+        mappa_valida = 0;
     }
 
-    //verifico che il livello dove sta l'uscita che ho salvato nel doppio for sia veramente l'ultimo e quindi che possa contenre un uscita
-    if(tmp->sotto != NULL){
-        return 0;
+    // Controllo che l'uscita sia nell'ultimo livello.
+    if(tmp != NULL && tmp->sotto != NULL){
+        printf("Vincolo violato: l'uscita deve essere posizionata nell'ultimo livello.\n");
+        mappa_valida = 0;
     }
 
-    if(numero_custodi!=1){
-        return 0;
+    // Controllo che ci sia un unico custode.
+    if(numero_custodi != 1){
+        printf("Vincolo violato: la mappa deve contenere esattamente un custode (ne contiene %d).\n",numero_custodi);
+        mappa_valida = 0;
     }
 
-    return 1;
+    return mappa_valida;
 }
 
 
