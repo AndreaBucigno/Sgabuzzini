@@ -73,6 +73,7 @@ static int gioco_impostato = 0; /* 0 se il gioco non è impostato, 1 se è impos
 static int custode_sconfitto = 0; /* 1 se un giocatore ha sconfitto il custode: la partita termina subito */
 static char ultimi_vincitori[3][40]; /* nomi dei vincitori delle ultime tre partite (copiati, non puntatori) */
 static int numero_vincitori = 0; /* quanti dei tre posti di ultimi_vincitori sono occupati */
+static int livello_piu_profondo = 0; /* livello più profondo raggiunto da un giocatore (0-based) */
 
 static const struct Parametri_di_difficolta parametri[3] = {
     {30, 10, 50, 30, 20, 30, 0, 1, 40, 15, 17, 19, 21, 5, 8, 15, 20}, /* Visitatore */
@@ -1952,8 +1953,11 @@ static int attraversa_varco(struct Giocatore *giocatore) {
 
     giocatore->livello = successivo;
 
-    printf("%s ha attraversato il varco e si trova ora nel livello %d.\n",
-           giocatore->nome, numero_livello + 1);
+    if(numero_livello + 1 > livello_piu_profondo){
+        livello_piu_profondo = numero_livello + 1;
+    }
+
+    printf("%s ha attraversato il varco e si trova ora nel livello %d.\n",giocatore->nome, numero_livello + 1);
 
     return 1;
 }
@@ -2045,6 +2049,19 @@ static int sprofonda(struct Giocatore *giocatore){
         giocatore->livello = sottostante;
         giocatore->riga = nuova_riga;
         giocatore->colonna = nuova_colonna;
+
+        /* Aggiorno il livello più profondo raggiunto. */
+        int numero_livello = 1;
+        struct Livello *livello = primo_livello;
+
+        while(livello != NULL && livello != sottostante){
+            livello = livello->sotto;
+            numero_livello++;
+        }
+
+        if(livello != NULL && numero_livello > livello_piu_profondo){
+            livello_piu_profondo = numero_livello;
+        }
 
         return 1;
     } else {
@@ -2813,5 +2830,7 @@ void crediti(void) {
             printf("  %d. %s\n", i + 1, ultimi_vincitori[i]);
         }
     }
+    separatore();
+    printf("Livello piu' profondo raggiunto: %d\n",livello_piu_profondo);
     separatore();
 }
