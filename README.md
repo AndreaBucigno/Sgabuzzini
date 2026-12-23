@@ -53,19 +53,19 @@ struct Parametri_di_difficolta{
     int ronzio_min;
     int ronzio_max;
     int sanita_latte;
-    /*parametri di combattimento forza dei mostri*/
+    /* Parametri di combattimento: forza delle entita'. */
     int forza_sorridente; 
     int forza_segugio;
     int forza_festaiolo;
     int forza_custode;
-    //danno per entita e difficoltà
+    /* Danno inflitto da ciascuna entita', in base alla difficolta'. */
     int danno_sorridente;
     int danno_segugio;
     int danno_festaiolo;
     int danno_custode;
 };
 ```
-I parametri di Difficolta vengono inizializzati cosi seguendo la traccia:
+I valori dell'array seguente corrispondono a quelli previsti dalla Tabella 1 della traccia. Ogni riga rappresenta, nell'ordine, le difficolta' Visitatore, Smarrito e Incubo:
 ```c
 static const struct Parametri_di_difficolta parametri[3] = {
     {30, 10, 50, 30, 20, 30, 0, 1, 40, 15, 17, 19, 21, 5, 8, 15, 20}, /* Visitatore */
@@ -142,7 +142,7 @@ Il custode si trova sulla cella dell'uscita e ne copre il simbolo. Gli oggetti v
 
 ### Giocatori
 
-È possibile configurare da uno a quattro giocatori. Durante l'impostazione vengono richiesti il nome, la difficoltà e la specializzazione.
+È possibile configurare da uno a quattro giocatori. Per ciascun giocatore vengono richiesti il nome e la specializzazione. Dopo aver configurato tutti i giocatori, viene selezionata una difficoltà comune all'intera partita.
 
 Le statistiche iniziali di resistenza e fortuna vengono generate con un dado a venti facce. Le specializzazioni permettono di modificare i valori iniziali, mantenendoli comunque nell'intervallo consentito. La specializzazione Viandante può essere scelta da un solo giocatore.
 
@@ -182,13 +182,19 @@ Le entità presenti nella mappa possono ostacolare o danneggiare i giocatori.
 
 Il movimento delle entità viene gestito alla fine di ogni round: quelle che inseguono i giocatori cercano di avvicinarsi al giocatore più vicino presente nello stesso livello. Il custode rimane invece a guardia dell'uscita.
 
-Il combattimento utilizza un dado a venti facce e tiene conto delle caratteristiche del giocatore. Un risultato naturale di 20 garantisce il successo del tentativo.
+Per ogni attacco viene lanciato un dado a venti facce. La potenza di attacco è calcolata sommando al risultato del dado la resistenza del giocatore e la metà della sua fortuna:
 
-Ogni tentativo di combattimento comporta una perdita di sanità mentale. In caso di insuccesso viene applicato il danno completo previsto per l'entità; in caso di successo il danno è ridotto.
+```text
+Potenza = D20 + resistenza + fortuna / 2
+```
 
-La torcia permette di affrontare il Sorridente senza doverlo sconfiggere. Le altre entità possono essere sconfitte oppure allontanarsi dal giocatore.
+Il colpo riesce se la potenza raggiunge o supera la forza dell'entità. Un risultato naturale di 20 garantisce comunque il successo, indipendentemente dalla potenza calcolata.
 
-La sconfitta del custode consente di completare la partita e registrare il vincitore.
+Ogni tentativo comporta una perdita di sanità mentale: in caso di fallimento viene sottratto il danno completo previsto per l'entità; in caso di successo viene sottratta la metà del danno, con un minimo di un punto. Se la sanità mentale raggiunge zero, il giocatore viene eliminato.
+
+Quando un'entità diversa dal Custode viene sconfitta, ha il 50% di probabilità di scomparire; altrimenti fugge in un'altra cella libera del livello. Se non è disponibile una cella di fuga, scompare comunque. Se la torcia è accesa, il Sorridente non può danneggiare il giocatore e il combattimento può essere interrotto. Il Custode può essere affrontato soltanto dopo aver registrato tutti e tre i frammenti.
+
+La sconfitta del Custode consente di completare la partita e registra il nome del vincitore.
 
 ### Oggetti e inventario
 
